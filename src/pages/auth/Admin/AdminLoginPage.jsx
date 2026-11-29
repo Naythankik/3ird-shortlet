@@ -1,73 +1,46 @@
-import { useState } from "react";
-import {toast, ToastContainer} from "react-toastify";
+import {useEffect, useState} from "react";
+import {Link, useNavigate} from "react-router-dom";
 import adminService from "../../../services/adminService.js";
-import {useNavigate} from "react-router-dom";
+import AuthCard from "../../../components/ui/AuthCard.jsx";
+import Field from "../../../components/ui/Field.jsx";
+import Disclaimer from "../../../components/ui/Disclaimer.jsx";
+import Logo from "../../../components/ui/Logo.jsx";
 
 const AdminLoginPage = () => {
     const navigate = useNavigate();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        document.title = '3ird Shortlet | Admin log in';
+    }, []);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setLoading(true)
-        try{
-            const response = await adminService.loginAdmin({email, password})
-
-            if(response.success){
-                navigate('/admin/dashboard')
-            }else{
-                toast.error(response.message)
-            }
-        }catch (err){
-            toast.error(err.message || 'An error occurred. Please try again.');
-        }finally {
-            setLoading(false)
+        setLoading(true);
+        setError('');
+        try {
+            await adminService.loginAdmin({email, password});
+            navigate('/admin/dashboard');
+        } catch (err) {
+            setError(err.message);
+            setLoading(false);
         }
     };
 
     return (
-        <div className="bg-blue-100 min-h-screen flex justify-center items-center">
-            <ToastContainer />
-            <form
-                onSubmit={handleSubmit}
-                className="w-full md:w-2/5 mx-5 p-8 rounded-xl bg-white shadow-md space-y-6"
-            >
-                <h2 className="text-2xl font-bold text-blue-700 text-center">Admin Login</h2>
-
-                <div className="flex flex-col gap-1">
-                    <label htmlFor="email" className="text-blue-700 font-medium">Email</label>
-                    <input
-                        type="email"
-                        id="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="border-2 border-gray-200 text-blue-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 rounded-lg px-4 py-2 outline-none transition"
-                        required
-                    />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                    <label htmlFor="password" className="text-blue-700 font-medium">Password</label>
-                    <input
-                        type="password"
-                        id="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="border-2 border-gray-200 text-blue-700 focus:border-blue-500 focus:ring-1 focus:ring-blue-200 rounded-lg px-4 py-2 outline-none transition"
-                        required
-                    />
-                </div>
-
-                <button
-                    disabled={loading}
-                    type="submit"
-                    className={`w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold transition ${loading && 'opacity-60'}`}
-                >
-                    Login
-                </button>
-            </form>
+        <div className="flex min-h-screen flex-col items-center justify-center py-8">
+            <Link to="/"><Logo /></Link>
+            <AuthCard title="Admin log in" subtitle="For staff accounts only." error={error}>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <Field label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                    <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                    <button type="submit" disabled={loading} className="btn-primary w-full disabled:opacity-60">{loading ? 'Logging in…' : 'Log in'}</button>
+                </form>
+            </AuthCard>
+            <Disclaimer className="max-w-md px-5 text-center text-gray-500" />
         </div>
     );
 };

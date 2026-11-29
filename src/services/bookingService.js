@@ -25,6 +25,12 @@ class BookingService {
         }
     }
 
+    async cancelBooking(id) {
+        const { status, data } = await axios.put(`bookings/cancel/${id}`);
+        if (status !== 200) throw new Error(data?.message || 'Could not cancel this booking');
+        return data;
+    }
+
     async getBooking(id) {
         const url = `/bookings/read/${id}`;
         try{

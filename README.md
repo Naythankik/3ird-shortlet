@@ -1,3 +1,11 @@
+# 3ird Shortlet
+
+A front end for a shortlet apartment booking app.
+
+> **Disclaimer:** this is a personal project created for development purposes only. Listings, prices and reviews are sample content, not real offers. Please do not make real payments.
+
+---
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.

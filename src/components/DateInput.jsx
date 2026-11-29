@@ -1,13 +1,12 @@
-import {useState} from "react";
-
-const DateInput = () => {
-    const [date, setDate] = useState("2025-04-10");
+const DateInput = ({value, min, onChange}) => {
     return (
         <input
-            className="p-2 text-sm md:text-base rounded-xl min-w-full focus:outline-none"
+            className="h-11 w-full min-w-0 rounded-xl border border-sand-200 bg-sand-50 px-3 text-sm font-medium text-ink focus:border-brand-500 focus:outline-none"
             type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
+            value={value}
+            min={min}
+            onChange={(e) => onChange(e.target.value)}
+            required
         />
     );
 }

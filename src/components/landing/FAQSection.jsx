@@ -1,30 +1,22 @@
+import {Link} from "react-router-dom";
 import FAQArticle from "./FAQArticle.jsx";
 import Faqs from "../../data/faqs.jsx";
-import FAQ from "../../assets/faq.webp";
+import Reveal from "../ui/Reveal.jsx";
 
-const FAQSection = () => {
-    return (
-        <section id="faq" className="flex flex-col-reverse md:flex-row items-center justify-between md:px-20 py-6 md:py-16 gap-4 md:gap-10">
-
-            <div className="md:w-1/2 text-center space-y-6 md:space-y-8 w-[90%] mx-auto">
-                <h1 className="text-xl md:tex-3xl lg:text-5xl font-bold leading-tight text-blue-800 uppercase">
-                    Frequently Asked Questions
-                </h1>
-                <div className="flex flex-col gap-3">
-                    <FAQArticle articles={Faqs} />
-                </div>
+const FAQSection = () => (
+    <section id="faq" className="container-page scroll-mt-16 py-16 md:scroll-mt-20 md:py-24">
+        <div className="grid gap-10 md:grid-cols-[2fr_3fr] md:gap-16">
+            <div>
+                <p className="eyebrow">FAQ</p>
+                <h2 className="section-title mt-2">Frequently asked questions</h2>
+                <p className="mt-4 text-gray-600">Still unsure about something? We are happy to help.</p>
+                <Link to="/contact" className="btn-outline mt-6">Contact us</Link>
             </div>
-
-            <div className="w-[90%] md:w-1/2 flex justify-center">
-                <img
-                    src={FAQ}
-                    alt="Apartment view"
-                    title="FAQ on our shortlets"
-                    className="rounded-2xl shadow-md w-full h-auto md:h-[400px] object-contain lg:object-cover"
-                />
-            </div>
-        </section>
-    )
-}
+            <Reveal>
+                <FAQArticle articles={Faqs} />
+            </Reveal>
+        </div>
+    </section>
+);
 
 export default FAQSection;

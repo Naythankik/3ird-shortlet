@@ -1,125 +1,70 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import {useEffect, useState} from "react";
+import {Link, useNavigate, useParams} from "react-router-dom";
 import authService from "../../services/authService.js";
-import spinner from "../../components/Spinner.jsx";
-import {FaEye, FaEyeSlash} from "react-icons/fa";
+import AuthCard from "../../components/ui/AuthCard.jsx";
+import Field from "../../components/ui/Field.jsx";
+import {apiMessage} from "../../utils/apiMessage.js";
 
 const ResetPasswordPage = () => {
     const navigate = useNavigate();
-    const { token } = useParams();
+    const {token} = useParams();
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
-    const [showPassword, setShowPassword] = useState({
-        new: false,
-        confirm: false,
-    });
-    const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
-    const [successMessage, setSuccessMessage] = useState('');
+    const [success, setSuccess] = useState('');
+    // Where to go next, once the user has had time to read the message.
+    const [next, setNext] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        document.title = '3ird Shortlet | Reset password';
+    }, []);
+
+    useEffect(() => {
+        if (!next) return;
+        const timer = setTimeout(() => navigate(next), 4000);
+        return () => clearTimeout(timer);
+    }, [next, navigate]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setIsLoading(true);
         setError('');
-        setSuccessMessage('');
+        if (password !== confirmPassword) return setError('Passwords do not match');
 
-        if (!password || !confirmPassword) {
-            setError('Please fill in both password fields');
-            setIsLoading(false);
-            return;
-        }
-
-        if (password !== confirmPassword) {
-            setError('Passwords do not match');
-            setIsLoading(false);
-            return;
-        }
-
+        setIsLoading(true);
         try {
-            const response = await authService.resetPassword(token, { password, confirmPassword });
-            if(response){
-                setSuccessMessage('Password reset successful. Please login to continue.');
-                setTimeout(() => {
-                    navigate('/login');
-                }, 5000)
+            const {status, data} = await authService.resetPassword(token, {password, confirmPassword});
+            if (status === 200) {
+                setSuccess('Password reset. Taking you to the login page.');
+                setNext('/login');
+            } else if (status === 498) {
+                setError('This link has expired. Taking you back to request a new one.');
+                setNext('/forget-password');
+            } else {
+                setError(apiMessage(data?.message, 'Could not reset your password'));
             }
-        }catch (e){
-            if(String(e.message).includes('expired reset token')){
-                setError('The token has expired.You\'re getting redirected to the forget password page')
-                setTimeout(() => {
-                    navigate('/forget-password')
-                }, 3000)
-                return
-            }
-            setError(e.message || 'An error occurred. Please try again.');
-        }finally {
+        } catch (err) {
+            setError(apiMessage(err.message, 'Could not reset your password'));
+        } finally {
             setIsLoading(false);
         }
     };
 
     return (
-        <div>
-            <main className="flex flex-col w-[90%] md:w-2/5 mx-auto py-8 gap-4">
-                <form onSubmit={handleSubmit} method='post'>
-                    <fieldset className="w-full shadow-2xl p-9 rounded-md flex flex-col gap-5 text-blue-500">
-                        <span className="text-red-400 text-sm italic text-center capitalize">{error}</span>
-                        <span className="text-green-400 text-sm italic text-center capitalize">{successMessage}</span>
-                        <div className="flex flex-col gap-2">
-                            <label htmlFor="password" className="text-base md:text-lg">New Password</label>
-                            <div className="relative">
-                                <input
-                                    name="password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="border-2 border-blue-500 focus-visible:outline-blue-500 rounded-lg px-3 py-2 w-full"
-                                    id="password"
-                                    type={ showPassword.new ? 'text' : 'password' }
-                                    placeholder="Enter your new password"
-                            />
-                                <span
-                                    className="flex items-center absolute right-5 top-0 bottom-0 cursor-pointer text-blue-500 hover:text-blue-500"
-                                    onClick={() => setShowPassword(prevState => ({...prevState, new: !prevState.new}))}>
-                                    {showPassword.new ? <FaEyeSlash/> : <FaEye />}
-                                </span>
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-2">
-                            <label htmlFor="confirmPassword" className="text-base md:text-lg">Confirm New Password</label>
-                            <div className="relative">
-                                <input
-                                    name="confirmPassword"
-                                    value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
-                                    className="border-2 border-blue-500 focus-visible:outline-blue-500 rounded-lg px-3 py-2 w-full"
-                                    id="confirmPassword"
-                                    type={ showPassword.confirm ? 'text' : 'password' }
-                                    placeholder="Confirm your new password"
-                                />
-                                <span
-                                    className="flex items-center absolute right-5 top-0 bottom-0 cursor-pointer text-blue-500 hover:text-blue-500"
-                                    onClick={() => setShowPassword(prevState => ({...prevState, confirm: !prevState.confirm}))}>
-                                    {showPassword.confirm ? <FaEyeSlash/> : <FaEye />}
-                                </span>
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-2">
-                            {
-                                isLoading ? spinner.buttonSpinner('Resetting password...') :
-                                    <button
-                                        className={`${isLoading && 'italic'} bg-blue-500 hover:text-blue-500 text-white hover:bg-white border-2 border-blue-500 rounded-lg px-3 py-2`}
-                                        id="submit"
-                                    >
-                                        Reset Password
-                                    </button>
-                            }
-                        </div>
-                    </fieldset>
-                </form>
-                <Link to='/login' className="underline text-blue-500 text-center" title="Go back to login">
-                    Remembered your password? Login here
-                </Link>
-            </main>
-        </div>
+        <AuthCard
+            title="Choose a new password"
+            error={error}
+            success={success}
+            footer={<Link to="/login" className="font-semibold text-brand-600 underline">Back to log in</Link>}
+        >
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <Field label="New password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <Field label="Confirm new password" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                <button type="submit" disabled={isLoading || Boolean(next)} className="btn-primary w-full disabled:opacity-60">
+                    {isLoading ? 'Saving…' : 'Reset password'}
+                </button>
+            </form>
+        </AuthCard>
     );
 };
 

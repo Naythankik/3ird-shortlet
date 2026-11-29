@@ -1,73 +1,51 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import {useEffect, useState} from "react";
+import {Link} from "react-router-dom";
 import authService from "../../services/authService.js";
-import spinner from "../../components/Spinner.jsx";
+import AuthCard from "../../components/ui/AuthCard.jsx";
+import Field from "../../components/ui/Field.jsx";
+import {apiMessage} from "../../utils/apiMessage.js";
 
 const ForgetPasswordPage = () => {
     const [email, setEmail] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
-    const [successMessage, setSuccessMessage] = useState('');
+    const [success, setSuccess] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+
+    useEffect(() => {
+        document.title = '3ird Shortlet | Forgot password';
+    }, []);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setIsLoading(true);
         setError('');
-        setSuccessMessage('');
-
-        if (!email) {
-            setError('Please enter your email address');
-            setIsLoading(false);
-            return;
-        }
-
+        setSuccess('');
         try {
-            const response = await authService.forgetPassword({ email });
-            if(response.statusText === 'OK') setSuccessMessage(response.data?.message);
-        } catch (error) {
-            setError(error.message || 'An error occurred. Please try again.');
+            const {status, data} = await authService.forgetPassword({email});
+            if (status === 200) setSuccess(data.message);
+            else setError(apiMessage(data?.message, 'Could not send the link'));
+        } catch (err) {
+            setError(apiMessage(err.message, 'Could not send the link'));
         } finally {
             setIsLoading(false);
         }
     };
 
     return (
-        <div>
-            <main className="flex flex-col w-[90%] md:w-2/5 mx-auto py-8 gap-4">
-                <form onSubmit={handleSubmit} method='post'>
-                    <fieldset className="w-full shadow-2xl p-9 rounded-md flex flex-col gap-5 text-blue-500">
-                        <span className="text-red-400 text-sm italic text-center capitalize">{error}</span>
-                        <span className="text-green-400 text-sm italic text-center capitalize">{successMessage}</span>
-                        <div className="flex flex-col gap-2">
-                            <label htmlFor="email" className="text-base md:text-lg">Email</label>
-                            <input
-                                name="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                className="border-2 border-blue-500 focus-visible:outline-blue-500 rounded-lg px-3 py-2"
-                                id="email"
-                                type="email"
-                                placeholder="Enter your email address"
-                            />
-                        </div>
-                        <div className="flex flex-col gap-2">
-                            {
-                                isLoading ? spinner.buttonSpinner('Sending reset link...') :
-                                    <button
-                                        className={`${isLoading && 'italic'} bg-blue-500 hover:text-blue-500 text-white hover:bg-white border-2 border-blue-500 rounded-lg px-3 py-2`}
-                                        id="submit"
-                                    >
-                                        Send Reset Link
-                                    </button>
-                            }
-                        </div>
-                    </fieldset>
-                </form>
-                <Link to='/login' className="underline text-blue-500 text-center" title="Go back to login">
-                    Remember your password? Login here
-                </Link>
-            </main>
-        </div>
+        <AuthCard
+            title="Forgot your password?"
+            subtitle="We will email you a link to choose a new one."
+            error={error}
+            success={success}
+            footer={<Link to="/login" className="font-semibold text-brand-600 underline">Back to log in</Link>}
+        >
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                <button type="submit" disabled={isLoading} className="btn-primary w-full disabled:opacity-60">
+                    {isLoading ? 'Sending…' : 'Send reset link'}
+                </button>
+            </form>
+        </AuthCard>
     );
 };
 

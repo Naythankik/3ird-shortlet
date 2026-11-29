@@ -1,158 +1,138 @@
-import apartmentService from "../../../services/apartmentService.js";
-import React, {useState, useEffect, useCallback} from "react";
-import { debounce } from "lodash";
-import ApartmentComponent from "../../../components/ApartmentComponent.jsx";
-import NoDataComponent from "../../../components/helpers/NoDataComponent.jsx";
-import Spinner from "../../../components/Spinner.jsx";
+import {useEffect, useState} from "react";
+import {useSearchParams} from "react-router-dom";
+import {FiChevronLeft, FiChevronRight, FiSearch} from "react-icons/fi";
 import {toast, ToastContainer} from "react-toastify";
+import apartmentService from "../../../services/apartmentService.js";
+import ApartmentCard from "../../../components/ApartmentCard.jsx";
+import CardSkeletons from "../../../components/ui/CardSkeletons.jsx";
+import NoDataComponent from "../../../components/helpers/NoDataComponent.jsx";
+
+// Values are the sort expressions the API passes to the database.
+const sortOptions = [
+    {value: '-createdAt', label: 'Newest'},
+    {value: 'price', label: 'Price: low to high'},
+    {value: '-price', label: 'Price: high to low'},
+    {value: 'name', label: 'Name: A to Z'},
+];
+
+const pageButton = "flex h-10 min-w-10 items-center justify-center rounded-full border px-2 text-sm font-semibold transition disabled:opacity-30";
 
 const Apartment = () => {
+    // Filters live in the URL so that results can be shared and the back button works.
+    const [params, setParams] = useSearchParams();
+    const search = params.get('search') || '';
+    const sort = params.get('sort') || '-createdAt';
+    const page = Number(params.get('page')) || 1;
+
     const [apartments, setApartments] = useState([]);
+    const [pagination, setPagination] = useState({totalPages: 1, totalItems: 0});
     const [loading, setLoading] = useState(true);
-    const [showSpinner, setShowSpinner] = useState(true);
-    const [search, setSearch] = useState('')
-    const [sortBy, setSortBy] = useState("");
-    const [pagination, setPagination] = useState({
-        currentPage: 1,
-        totalPages: 1,
-    });
-
-    const sortOptions = [
-        { value: "date", label: "Date" },
-        { value: "name", label: "Name" },
-        { value: "price", label: "Price" },
-        { value: "rating", label: "Rating" }
-    ];
-
-
-
-    const fetchApartments = useCallback( async (searchTerm = '', sort = '', page = 1, limit = 20) => {
-            try {
-                setLoading(true);
-                const url = `/apartments/read?page=${page}&sortBy=${sort}&limit=${limit}&search=${searchTerm}`;
-
-                const { apartments: data, pagination } = await apartmentService.getApartments(url);
-
-                setApartments(data);
-                setPagination(pagination);
-            } catch (err) {
-                toast.error(err.message || 'Failed to fetch apartments');
-                console.log(err.message);
-            } finally {
-                setLoading(false);
-                setTimeout(() => setShowSpinner(false), 300);
-            }
-        }
-    );
 
     useEffect(() => {
         document.title = '3ird Shortlet | Apartments';
-        const debouncedFetch = debounce(() => {
-            fetchApartments(search, sortBy, pagination.currentPage);
-        }, 500);
+    }, []);
 
-        debouncedFetch();
-        return () => debouncedFetch.cancel();
-    }, [search, sortBy, pagination.currentPage, fetchApartments]);
+    useEffect(() => {
+        let stale = false;
+        setLoading(true);
 
+        // Debounced so that typing does not send a request for every keystroke.
+        const timer = setTimeout(async () => {
+            try {
+                const query = new URLSearchParams({page, sortBy: sort, limit: 20, search});
+                const data = await apartmentService.getApartments(`/apartments/read?${query}`);
+                if (stale) return;
+                if (!data.pagination) throw new Error(data.message || 'Failed to fetch apartments');
+                // The API returns an object rather than an empty array when nothing matches.
+                setApartments(Array.isArray(data.apartments) ? data.apartments : []);
+                setPagination(data.pagination);
+            } catch (err) {
+                if (stale) return;
+                setApartments([]);
+                toast.error(err.message || 'Failed to fetch apartments');
+            } finally {
+                if (!stale) setLoading(false);
+            }
+        }, 400);
 
+        return () => {
+            stale = true;
+            clearTimeout(timer);
+        };
+    }, [search, sort, page]);
 
-    const handlePageClick = (page) => {
-        if (page < 1 || page > pagination.totalPages) return;
-        fetchApartments(search, sortBy, page);
+    const update = (changes) => {
+        const next = new URLSearchParams(params);
+        Object.entries({page: '', ...changes}).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key));
+        setParams(next, {replace: !changes.page});
     };
 
-    const handleSort = (e) => {
-        setSortBy(e.target.value);
-        setPagination(prev => ({ ...prev, currentPage: 1 }));
-    };
-
-    const handleSearch = (e) => {
-        setSearch(e.target.value);
-        setPagination(prev => ({ ...prev, currentPage: 1 }));
-    };
-
-
-    if (loading && showSpinner) {
-        return (
-            <Spinner />
-        )
-    }
+    const {totalPages, totalItems} = pagination;
+    // Show the first and last page, and the pages around the current one.
+    const pages = Array.from({length: totalPages}, (_, i) => i + 1)
+        .filter((n) => n === 1 || n === totalPages || Math.abs(n - page) <= 1);
 
     return (
-        <div className="mt-8 bg-transparent">
+        <div>
             <ToastContainer />
-            {/*The search and filter block*/}
-            { apartments.length > 0 &&
-                <div className="w-full my-5 grid grid-cols-1 md:flex md:justify-between gap-2 md:gap-0">
+            <header>
+                <h1 className="text-3xl font-semibold text-brand-800">Apartments</h1>
+                <p className="mt-1 text-sm text-gray-500" aria-live="polite">
+                    {loading ? 'Searching…' : `${totalItems || 0} ${totalItems === 1 ? 'place' : 'places'} to stay`}
+                </p>
+            </header>
+
+            <div className="my-6 flex flex-col gap-3 sm:flex-row">
+                <label className="flex flex-1 items-center gap-3 rounded-full border border-sand-200 bg-white px-4 text-gray-400 focus-within:border-brand-500">
+                    <FiSearch />
                     <input
-                        type="text"
+                        type="search"
                         value={search}
-                        onChange={handleSearch}
-                        placeholder="Search for an apartment"
-                        className="border-2 focus-visible:outline-blue-500 text-blue-500 rounded-lg py-1 px-3 w-full md:w-1/3 placeholder-blue-500 border-blue-500"
+                        onChange={(e) => update({search: e.target.value})}
+                        placeholder="Search by apartment name"
+                        aria-label="Search by apartment name"
+                        className="w-full bg-transparent py-3 text-sm text-ink focus:outline-none"
                     />
+                </label>
+                <select
+                    value={sort}
+                    onChange={(e) => update({sort: e.target.value})}
+                    aria-label="Sort apartments"
+                    className="rounded-full border border-sand-200 bg-white px-4 py-3 text-sm font-semibold focus:border-brand-500 focus:outline-none"
+                >
+                    {sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+            </div>
 
-                    <select
-                        className="border-2 focus-visible:outline-blue-500 text-blue-500 rounded-lg py-1 px-3 w-full md:w-1/3 placeholder-blue-500 border-blue-500 bg-transparent"
-                        value={sortBy}
-                        onChange={handleSort}
-                    >
-                        <option value="" disabled>Sort by</option>
-                        {sortOptions.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
+            {loading ? <CardSkeletons count={8} /> : apartments.length > 0 ? (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                    {apartments.map((apartment) => <ApartmentCard key={apartment.id} apartment={apartment} />)}
                 </div>
-            }
+            ) : (
+                <NoDataComponent title="No apartments found" description="Try a different search." />
+            )}
 
-            { apartments.length > 0 ?
-                <div className="text-blue-500 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 w-full gap-4">
-                    {
-                        apartments.map((apartment, index) => (
-                            <ApartmentComponent key={index} apartment={apartment} />
-                        ))
-                    }
-                </div>
-                    :
-                <NoDataComponent title="No apartments found" description="Try changing your search or sorting criteria" />
-
-            }
-
-            {pagination.totalPages > 1 && (
-                <div className="w-full my-8 flex">
-                    <ul className="flex gap-3 text-blue-500 text-xl justify-between w-full">
-                        <li
-                            className={`cursor-pointer ${pagination.currentPage === 1 && "opacity-50 pointer-events-none"}`}
-                            onClick={() => handlePageClick(pagination.currentPage - 1)}
-                        >
-                            Prev
-                        </li>
-                        <div className="flex gap-4">
-                            {Array.from({ length: pagination.totalPages }, (_, i) => (
-                                // Check the pagination to make it more width-friendly
-                                <li
-                                    key={i}
-                                    className={`cursor-pointer hidden justify-center items-center w-7 h-7 text-base hover:bg-blue-100 rounded-full ${pagination.currentPage === i + 1 ? 'bg-blue-100 rounded-full' : ''}`}
-                                    onClick={() => handlePageClick(i + 1)}
-                                >
-                                    {i + 1}
-                                </li>
-                            ))}
-                        </div>
-                        <li
-                            className={`cursor-pointer ${pagination.currentPage === pagination.totalPages && "opacity-50 pointer-events-none"}`}
-                            onClick={() => handlePageClick(pagination.currentPage + 1)}
-                        >
-                            Next
-                        </li>
-                    </ul>
-                </div>
+            {totalPages > 1 && (
+                <nav aria-label="Pagination" className="mt-8 flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" className={`${pageButton} border-sand-200 bg-white`} disabled={page <= 1} onClick={() => update({page: String(page - 1)})} aria-label="Previous page"><FiChevronLeft /></button>
+                    {pages.map((n, i) => (
+                        <span key={n} className="flex items-center gap-2">
+                            {i > 0 && n - pages[i - 1] > 1 && <span className="text-gray-400">…</span>}
+                            <button
+                                type="button"
+                                aria-current={n === page ? 'page' : undefined}
+                                onClick={() => update({page: String(n)})}
+                                className={`${pageButton} ${n === page ? 'border-brand-500 bg-brand-500 text-white' : 'border-sand-200 bg-white'}`}
+                            >
+                                {n}
+                            </button>
+                        </span>
+                    ))}
+                    <button type="button" className={`${pageButton} border-sand-200 bg-white`} disabled={page >= totalPages} onClick={() => update({page: String(page + 1)})} aria-label="Next page"><FiChevronRight /></button>
+                </nav>
             )}
         </div>
-    )
-}
+    );
+};
 
 export default Apartment;

@@ -1,203 +1,111 @@
-import React, { useState, useEffect } from "react";
-import { FaSwimmingPool } from "react-icons/fa";
-import {MdBeachAccess, MdApartment, MdBusinessCenter } from "react-icons/md";
-import { BiSolidHot } from "react-icons/bi";
-import { GiModernCity } from "react-icons/gi";
-import apartmentService from "../../services/apartmentService.js";
-import SearchBar from "./SearchBar.jsx";
-import 'leaflet/dist/leaflet.css';
-import 'mapbox-gl/dist/mapbox-gl.css';
-import Spinner from "../../components/Spinner.jsx";
-import {Link} from "react-router-dom";
-import ApartmentCard from "../../components/ApartmentCard.jsx";
+import {useEffect, useState} from "react";
+import {Link, useNavigate} from "react-router-dom";
+import {FiCalendar, FiHeart, FiMessageSquare, FiSearch} from "react-icons/fi";
 import {toast, ToastContainer} from "react-toastify";
+import apartmentService from "../../services/apartmentService.js";
+import authService from "../../services/authService.js";
+import ApartmentCard from "../../components/ApartmentCard.jsx";
+import Carousel from "../../components/ui/Carousel.jsx";
+import CardSkeletons from "../../components/ui/CardSkeletons.jsx";
+import NoDataComponent from "../../components/helpers/NoDataComponent.jsx";
+
+const sections = [
+    {key: 'luxuryListing', title: 'Luxury stays'},
+    {key: 'popularListings', title: 'Popular right now'},
+    {key: 'specialOffers', title: 'Special offers'},
+    {key: 'rareListings', title: 'Rare finds'},
+];
+
+const shortcuts = [
+    {to: '/bookings', label: 'My bookings', icon: <FiCalendar />},
+    {to: '/wishlists', label: 'Saved places', icon: <FiHeart />},
+    {to: '/message', label: 'Messages', icon: <FiMessageSquare />},
+];
 
 const Dashboard = () => {
-    // State management
-    const [apartments, setApartments] = useState([]);
+    const navigate = useNavigate();
+    const [listings, setListings] = useState({});
     const [loading, setLoading] = useState(true);
-    const [activeCategory, setActiveCategory] = useState(null);
-    const [searchQuery, setSearchQuery] = useState('');
-
-    // Categories definition    "email": "Werner_Huel28@yahoo.com",
-
-    const categories = [
-        {
-            id: 'featured',
-            name: 'Featured',
-            icon: <BiSolidHot className="text-2xl" />,
-            color: 'from-orange-500 to-pink-500'
-        },
-        {
-            id: 'beachfront',
-            name: 'Beachfront',
-            icon: <MdBeachAccess className="text-2xl" />,
-            color: 'from-blue-400 to-cyan-300'
-        },
-        {
-            id: 'cityview',
-            name: 'City View',
-            icon: <GiModernCity className="text-2xl" />,
-            color: 'from-purple-500 to-indigo-500'
-        },
-        {
-            id: 'luxury',
-            name: 'Luxury',
-            icon: <MdApartment className="text-2xl" />,
-            color: 'from-yellow-500 to-amber-500'
-        },
-        {
-            id: 'pool',
-            name: 'With Pool',
-            icon: <FaSwimmingPool className="text-2xl" />,
-            color: 'from-cyan-500 to-blue-500'
-        },
-        {
-            id: 'business',
-            name: 'Business',
-            icon: <MdBusinessCenter className="text-2xl" />,
-            color: 'from-gray-600 to-gray-700'
-        }
-    ];
-
-    // Fetch apartments data
-    const fetchApartments = async () => {
-        try {
-            setLoading(true);
-            const { data } = await apartmentService.getApartments('/user/dashboard');
-            setApartments(data);
-        } catch (err) {
-            toast.error(err.message || 'Failed to fetch apartments');
-            console.error('Error fetching apartments:', err);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const [query, setQuery] = useState('');
+    const firstName = authService.getUser()?.split(' ')[0];
 
     useEffect(() => {
         document.title = '3ird Shortlet | Dashboard';
-        fetchApartments();
+
+        const fetchListings = async () => {
+            try {
+                const {data, message} = await apartmentService.getApartments('/user/dashboard');
+                if (!data) throw new Error(message || 'Failed to fetch apartments');
+                setListings(data);
+            } catch (err) {
+                toast.error(err.message || 'Failed to fetch apartments');
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchListings();
     }, []);
 
-    if (loading) {
-        return (
-            <Spinner />
-        )
-    }
+    const handleSearch = (e) => {
+        e.preventDefault();
+        navigate(query.trim() ? `/apartments?search=${encodeURIComponent(query.trim())}` : '/apartments');
+    };
+
+    // The API returns an object rather than an empty array when a section has no listings.
+    const visible = sections.filter(({key}) => Array.isArray(listings[key]) && listings[key].length > 0);
 
     return (
-        <div className="min-h-screen bg-gray-50 mt-6 px-4">
-            <ToastContainer />
-            {/* Hero Section */}
-            <div className="relative h-[600px] overflow-hidden">
-                <div
-                    className="absolute inset-0 bg-cover bg-center"
-                    style={{
-                        backgroundImage: 'url("https://images.unsplash.com/photo-1560448204-e02f11c3d0e2")',
-                        filter: 'brightness(0.7)',
-                        borderRadius: '20px'
-                    }}
-                />
-                <div className="relative z-10 h-full flex flex-col items-center justify-center px-4">
-                    <h1 className="text-5xl md:text-6xl font-bold text-white mb-6 text-center animate-pulse delay-1000">
-                        Find Your Perfect Stay
-                    </h1>
-                    <p className="text-xl md:text-2xl text-white mb-8 text-center max-w-2xl animate-bounce delay-200">
-                        Discover amazing properties for your next adventure
-                    </p>
+        <>
+        <ToastContainer />
+        <div className="space-y-10">
 
-                    <SearchBar
-                        searchQuery={searchQuery}
-                        setSearchQuery={setSearchQuery}
-                    />
-                </div>
-            </div>
-
-            <section className="w-full my-5">
-                <h2 className="text-lg md:text-2xl font-bold text-blue-500 mb-3">Explore by Category</h2>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                    {categories.map((category) => (
-                        <button
-                            key={category.id}
-                            onClick={() => setActiveCategory(category.id)}
-                            className={`relative group hover:scale-105 active:scale-95 overflow-hidden rounded-xl aspect-video cursor-pointer transition-all duration-200
-                                ${activeCategory === category.id ? 'ring-2 ring-blue-500' : ''}
-                            `}
-                        >
-                            <div className={`absolute inset-0 bg-gradient-to-br ${category.color} 
-                                opacity-90 group-hover:opacity-100 transition-opacity duration-200`}
-                            />
-                            <div className="relative h-full flex flex-col items-center justify-center p-4">
-                                {category.icon}
-                                <span className="mt-2 text-white font-medium">
-                                    {category.name}
-                                </span>
-                            </div>
-                        </button>
-                    ))}
-                </div>
+            <section className="rounded-3xl bg-brand-800 px-5 py-8 text-white md:px-10 md:py-12">
+                <p className="text-sm text-accent-300">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</p>
+                <h1 className="mt-1 text-3xl font-semibold md:text-4xl">Where would you like to stay?</h1>
+                <form onSubmit={handleSearch} role="search" className="mt-6 flex max-w-xl flex-col gap-2 rounded-2xl bg-white p-2 sm:flex-row sm:rounded-full">
+                    <label className="flex flex-1 items-center gap-3 px-3 text-gray-400">
+                        <FiSearch />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Search by apartment name"
+                            aria-label="Search by apartment name"
+                            className="w-full bg-transparent py-2 text-sm text-ink focus:outline-none"
+                        />
+                    </label>
+                    <button type="submit" className="btn-accent">Search</button>
+                </form>
             </section>
 
-            {/*Luxury listings*/}
-            { apartments?.luxuryListing.length &&
-                <section id="listings" className="w-full my-5 text-blue-500">
-                    <div className="flex justify-between flex-wrap items-center mb-2">
-                        <h2 className="text-lg md:text-2xl font-bold text-blue-500">Luxury Listings</h2>
-                        <Link to='#' className="hover:underline">View more</Link>
-                    </div>
-                    <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {apartments?.luxuryListing.map((luxury, index) => (
-                            <ApartmentCard key={index} props={luxury} />))}
-                    </div>
-                </section>
-            }
-            {/*popular listings*/}
-            {apartments?.popularListings.length &&
-            <section className="w-full my-5 text-blue-500">
-                <div className="flex justify-between flex-wrap items-center mb-2">
-                    <h2 className="text-lg md:text-2xl font-bold text-blue-500">Popular Listings</h2>
-                    <Link to='#' className="hover:underline">View more</Link>
-                </div>
-                <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {apartments?.popularListings.map((popular, index) => (
-                        <ApartmentCard key={index} props={popular} />))
-                    }
-                </div>
-            </section>
-            }
+            <nav aria-label="Shortcuts" className="grid gap-3 sm:grid-cols-3">
+                {shortcuts.map((item) => (
+                    <Link key={item.to} to={item.to} className="flex items-center gap-3 rounded-2xl border border-sand-200 bg-white p-4 font-semibold transition hover:border-brand-300 hover:shadow">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-lg text-brand-600">{item.icon}</span>
+                        {item.label}
+                    </Link>
+                ))}
+            </nav>
 
-            {/*Special offers*/}
-            {
-                apartments?.specialOffers.length  &&
-                <section className="w-full my-5 text-blue-500">
-                    <div className="flex justify-between flex-wrap items-center mb-2">
-                        <h2 className="text-lg md:text-2xl font-bold text-blue-500">Special Offer</h2>
-                        <Link to='#' className="hover:underline">View more</Link>
-                    </div>
-                    <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                        {apartments?.specialOffers.map((specialOffer, index) => (
-                            <ApartmentCard key={index} props={specialOffer} />))
-                        }
-                    </div>
-                </section>
-            }
+            {loading && <CardSkeletons />}
 
-            {/*rare listings*/}
-            {
-                apartments?.rareListings &&
-                <section className="w-full my-5 text-blue-500">
-                        <div className="flex justify-between flex-wrap items-center mb-2">
-                            <h2 className="text-lg md:text-2xl font-bold text-blue-500">Rare Listings</h2>
-                            <Link to='#' className="hover:underline">View more</Link>
-                        </div>
-                        <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-                            {apartments.rareListings.map((specialOffer, index) => (
-                                <ApartmentCard key={index} props={specialOffer} />))
-                            }
-                        </div>
-                    </section>
-            }
+            {!loading && visible.length === 0 && (
+                <NoDataComponent title="Nothing to show yet" description="New apartments will appear here." />
+            )}
+
+            {visible.map(({key, title}) => (
+                <section key={key}>
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                        <h2 className="text-2xl font-semibold text-brand-800">{title}</h2>
+                        <Link to="/apartments" className="text-sm font-semibold text-accent-600 hover:underline">View all apartments</Link>
+                    </div>
+                    <Carousel label={title.toLowerCase()} itemClassName="w-[85%] sm:w-[46%] lg:w-[31.5%] xl:w-[23.8%]">
+                        {listings[key].map((apartment) => <ApartmentCard key={apartment.id} apartment={apartment} />)}
+                    </Carousel>
+                </section>
+            ))}
         </div>
+        </>
     );
 };
 

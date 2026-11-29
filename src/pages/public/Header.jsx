@@ -1,86 +1,69 @@
-import {Link, useLocation} from 'react-router-dom';
-import {FaHome, FaInfo} from "react-icons/fa";
-import {useState} from "react";
-import HamburgerMenu from "../../assets/icons/hamburger.png";
-import CloseMenu from "../../assets/icons/close.png";
+import {Link, NavLink} from 'react-router-dom';
+import {useEffect, useState} from "react";
+import {FiMenu, FiX} from "react-icons/fi";
+import Logo from "../../components/ui/Logo.jsx";
+
+const links = [
+    {path: '/about', name: 'About'},
+    {path: '/services', name: 'Services'},
+    {path: '/pricing', name: 'Pricing'},
+    {path: '/blogs', name: 'Blogs'},
+    {path: '/contact', name: 'Contact'},
+];
+
+const linkClass = ({isActive}) =>
+    `text-sm font-semibold transition hover:text-brand-500 ${isActive ? 'text-brand-500 underline decoration-accent-500 decoration-2 underline-offset-8' : 'text-ink'}`;
 
 const Header = () => {
-    const location = useLocation();
-    const current = location.pathname;
-
-    const routes = [
-        {
-            path: '/about',
-            name: 'About',
-            description: 'To know more about how we handle shortlet on our platform'
-        },
-        {
-            path: '/blogs',
-            name: 'Blogs',
-            description: 'Checkout our blogs channel'
-        },
-        {
-            path: '/contact',
-            name: 'Contact',
-            description: 'For further support on renting an apartment'
-        },
-        {
-            path: '/pricing',
-            name: 'Pricing',
-            description: 'See our pricing plans'
-        },
-        {
-            path: '/services',
-            name: 'Services',
-            description: 'For our services on our platform'
-        },
-        {
-            path: '/login',
-            name: 'Login',
-            description: 'Login to see our resources'
-        }
-        ]
-
     const [isOpen, setIsOpen] = useState(false);
-    const toggleMenu = () => setIsOpen(!isOpen);
+    const close = () => setIsOpen(false);
 
-    const isActive = (path) =>
-        current === path ? 'text-blue-700 font-bold' : 'hover:text-blue-500 active:text-orange-400';
+    useEffect(() => {
+        const onKeyDown = (e) => e.key === 'Escape' && setIsOpen(false);
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
 
     return (
-        <header className="flex sticky top-0 bg-white justify-between px-4 md:px-10 py-3 md:py-7 border-b border-blue-500 uppercase">
-            <Link to="/" className="text-base md:text-2xl font-extrabold text-blue-500 flex items-center gap-2">
-                <FaHome />3ird-shortlet
-            </Link>
-            <div className="hidden md:flex gap-3 items-center font-medium">
-                { routes.map((route, index) => (
-                    <Link key={index} to={route.path} className={
-                        route.path !== '/login' ? isActive(route.path) :
-                        'py-2 px-6 bg-blue-500 hover:text-blue-500 hover:bg-white text-white border border-blue-500 rounded-md tracking-wide'
-                    } title={route.title}>{route.name}</Link>
-                )) }
+        <header className="sticky top-0 z-40 border-b border-sand-200 bg-sand-50/90 backdrop-blur">
+            <div className="container-page flex h-16 items-center justify-between md:h-20">
+                <Link to="/" onClick={close}>
+                    <Logo />
+                </Link>
+
+                <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
+                    {links.map((link) => (
+                        <NavLink key={link.path} to={link.path} className={linkClass}>{link.name}</NavLink>
+                    ))}
+                </nav>
+                <div className="hidden items-center gap-3 md:flex">
+                    <Link to="/login" className="text-sm font-semibold text-ink hover:text-brand-500">Log in</Link>
+                    <Link to="/register" className="btn-primary !py-2.5">Sign up</Link>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() => setIsOpen(!isOpen)}
+                    aria-expanded={isOpen}
+                    aria-controls="mobile-menu"
+                    aria-label={isOpen ? 'Close menu' : 'Open menu'}
+                    className="p-2 text-2xl text-ink md:hidden"
+                >
+                    {isOpen ? <FiX /> : <FiMenu />}
+                </button>
             </div>
-            <div className="flex md:hidden" onClick={toggleMenu}>
-                <img src={isOpen ? CloseMenu : HamburgerMenu} className="w-6" alt="hamburger-menu" />
-            </div>
-            <nav className={`md:hidden flex-col gap-6 font-medium absolute rounded-lg top-16 right-7 min-w-2/5 bg-blue-100 px-8 py-5 transition-all duration-300 ease-in-out ${isOpen ? "flex" : "hidden"}`}>
-                { routes.map((route, index) => (
-                    <button
-                        key={index}
-                        className={`${route.path !== '/login' ? `${isActive(route.path)} text-blue-500 hover:underline flex gap-4 items-center` :
-                        'py-2 px-4 text-center bg-blue-500 hover:text-blue-500 hover:bg-white text-white border border-blue-500 rounded-md tracking-wide'}
-                        `}
-                        title={route.title}
-                        onClick={() => {
-                            toggleMenu
-                            window.location.href = route.path
-                        }}
-                    >
-                        <FaInfo className={`${route.path !== '/login' ? 'inline-block' : 'hidden'}`} />
-                        {route.name}
-                    </button>
-                )) }
-            </nav>
+
+            {isOpen && (
+                <nav id="mobile-menu" aria-label="Mobile" className="absolute inset-x-0 top-full flex flex-col gap-5 border-b border-sand-200 bg-sand-50 px-5 py-6 shadow-lg md:hidden">
+                    {links.map((link) => (
+                        <NavLink key={link.path} to={link.path} onClick={close} className={linkClass}>{link.name}</NavLink>
+                    ))}
+                    <div className="grid grid-cols-2 gap-3">
+                        <Link to="/login" onClick={close} className="btn-outline">Log in</Link>
+                        <Link to="/register" onClick={close} className="btn-primary">Sign up</Link>
+                    </div>
+                </nav>
+            )}
         </header>
     );
 };

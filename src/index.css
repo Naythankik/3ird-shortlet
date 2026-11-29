@@ -1,18 +1,58 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Roboto:wght@400;500&display=swap');
-
 *{
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-body{
-  --tw-bg-opacity: 1;
-  background-color: rgb(239 246 255 / var(--tw-bg-opacity, 1));
-  font-family: 'Montserrat', sans-serif;
-  min-width: 336px !important;
-}
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-sand-50 font-sans text-ink antialiased;
+    min-width: 336px;
+  }
+
+  h1, h2 {
+    @apply font-display tracking-tight;
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-5 md:px-8;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border px-6 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500;
+  }
+
+  .btn-primary {
+    @apply btn border-brand-500 bg-brand-500 text-white hover:border-brand-700 hover:bg-brand-700;
+  }
+
+  .btn-accent {
+    @apply btn border-accent-600 bg-accent-600 text-white hover:border-accent-700 hover:bg-accent-700;
+  }
+
+  .btn-outline {
+    @apply btn border-brand-500 text-brand-600 hover:bg-brand-50;
+  }
+
+  .eyebrow {
+    @apply text-xs font-bold uppercase tracking-[0.2em] text-accent-600;
+  }
+
+  .section-title {
+    @apply font-display text-3xl font-semibold leading-tight text-brand-800 md:text-4xl;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

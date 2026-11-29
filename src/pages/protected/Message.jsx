@@ -1,7 +1,7 @@
-import {useEffect, useState} from "react";
+import {useCallback, useEffect, useState} from "react";
+import {toast, ToastContainer} from "react-toastify";
 import {useSocket} from "../../context/SocketProvider.jsx";
 import {joinChat, sendMessage} from "../../api/socket.js";
-import {toast, ToastContainer} from "react-toastify";
 import messageService from "../../services/messageService.js";
 import authService from "../../services/authService.js";
 import ChatSidebar from "../../components/messages/ChatSidebar.jsx";
@@ -9,98 +9,79 @@ import ConversationView from "../../components/messages/ConversationView.jsx";
 
 const Message = () => {
     const socket = useSocket();
-    const userId = authService.getUserId()
-    const [message, setMessage] = useState('')
-    const [messages, setMessages] = useState([])
-    const [chats, setChats] = useState([])
-    const [viewConversation, setViewConversation] = useState(null)
+    const userId = authService.getUserId();
+    const [draft, setDraft] = useState('');
+    const [messages, setMessages] = useState([]);
+    const [chats, setChats] = useState([]);
+    const [activeId, setActiveId] = useState(null);
 
-    const fetchChats = async () => {
-        try{
-            const { chats } = await messageService.getChats();
-            setChats(chats)
-        }catch (e){
-            toast.error(e.message)
-        }
-    }
-
-    const fetchMessages = async () => {
-        if(viewConversation !== null){
-            try {
-                const { messages } = await messageService.getMessages(viewConversation);
-                setMessages(messages);
-            } catch (err) {
-                console.error('Error loading messages:', err);
-            }
-        }
-    };
-
-    const openConversation = (chatId) => {
-        setViewConversation(chatId);
-        setMessage('')
-    };
-
-    const handleMessage = async (e) => {
-        e.preventDefault();
-        if (!message.trim()) return;
-        sendMessage(viewConversation, message);
-        fetchChats()
-    };
-
-    const goBackChats = () => {
-        setViewConversation(null)
-    }
+    const fetchChats = useCallback(async () => {
+        const {chats: list, message, error} = await messageService.getChats();
+        if (Array.isArray(list)) setChats(list);
+        else toast.error(message || error || 'Could not load your messages');
+    }, []);
 
     useEffect(() => {
-        fetchChats()
-        fetchMessages()
-        if (!viewConversation) return;
+        document.title = '3ird Shortlet | Messages';
+        fetchChats();
+    }, [fetchChats]);
 
-        joinChat(viewConversation);
+    useEffect(() => {
+        if (!activeId) return;
+        let stale = false;
+        setMessages([]);
 
-        const handleNewMessage = (msg) => {
-            if (msg.chat?.id === viewConversation) {
-                setMessages((prev) => {
-                    return [...prev, msg];
-                });
-                setMessage('');
-            }
+        (async () => {
+            const {messages: list} = await messageService.getMessages(activeId);
+            if (!stale) setMessages(Array.isArray(list) ? list : []);
+        })();
+
+        joinChat(activeId);
+        const handleNewMessage = (incoming) => {
+            if (incoming.chat?.id !== activeId) return;
+            setMessages((previous) => [...previous, incoming]);
+            // The draft is cleared only when our own message comes back from the server.
+            if (incoming.sender?.id === userId) setDraft('');
+            fetchChats();
         };
-
         socket.on('message:new', handleNewMessage);
 
         return () => {
+            stale = true;
             socket.off('message:new', handleNewMessage);
         };
-    }, [viewConversation, socket]);
+    }, [activeId, socket, userId, fetchChats]);
 
-    useEffect(() => {
-        document.title = '3ird Shortlet | Message';
-    })
+    const open = (chatId) => {
+        setActiveId(chatId);
+        setDraft('');
+    };
+
+    const send = () => {
+        if (draft.trim()) sendMessage(activeId, draft.trim());
+    };
+
+    const otherPerson = (chat) => chat?.participants?.find((person) => person.id !== userId);
 
     return (
         <>
-            <div className="grid grid-cols-1 md:grid-cols-[2fr_5fr] md:gap-3 items-start bg-white">
-                <ChatSidebar
-                    chats={chats}
-                    userId={userId}
-                    viewConversation={viewConversation}
-                    openConversation={openConversation}
-                />
-
+            <ToastContainer />
+            <h1 className="mb-4 text-3xl font-semibold text-brand-800">Messages</h1>
+            <div className="grid h-[calc(100dvh-12rem)] min-h-[24rem] overflow-hidden rounded-2xl border border-sand-200 bg-white md:grid-cols-[18rem_minmax(0,1fr)]">
+                <ChatSidebar chats={chats} otherPerson={otherPerson} activeId={activeId} onOpen={open} />
                 <ConversationView
-                    viewConversation={viewConversation}
-                    handleMessage={handleMessage}
+                    person={otherPerson(chats.find((chat) => chat.id === activeId))}
+                    activeId={activeId}
                     messages={messages}
-                    setMessage={setMessage}
-                    message={message}
+                    draft={draft}
+                    setDraft={setDraft}
+                    onSend={send}
+                    onBack={() => setActiveId(null)}
                     userId={userId}
-                    goBackChats={goBackChats}
                 />
             </div>
-            <ToastContainer />
         </>
     );
-}
+};
 
 export default Message;

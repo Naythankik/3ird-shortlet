@@ -1,105 +1,76 @@
-import spinner from "../../components/Spinner.jsx";
-import { useNavigate, useParams } from "react-router-dom";
-import {useState} from "react";
+import {useEffect, useState} from "react";
+import {useNavigate, useParams} from "react-router-dom";
 import authService from "../../services/authService.js";
+import AuthCard from "../../components/ui/AuthCard.jsx";
+import Field from "../../components/ui/Field.jsx";
+import {apiMessage} from "../../utils/apiMessage.js";
 
 const VerifyAccountPage = () => {
     const navigate = useNavigate();
+    const {token} = useParams();
+    const [otp, setOtp] = useState('');
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
-    const [otp, setOtp] = useState('');
+    const [verified, setVerified] = useState(false);
+    const [canResend, setCanResend] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
-    const { token } = useParams();
-    const [isRequestVerification, setIsRequestVerification] = useState(false);
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setIsLoading(true);
+    useEffect(() => {
+        document.title = '3ird Shortlet | Verify account';
+    }, []);
 
-        try{
-            const response = await authService.verifyAccount(token, otp);
+    useEffect(() => {
+        if (!verified) return;
+        const timer = setTimeout(() => navigate('/login'), 2000);
+        return () => clearTimeout(timer);
+    }, [verified, navigate]);
 
-            if(response.status === 498){
-                setIsRequestVerification(true);
-            }
-
-            if(response.status === 200){
-                setSuccess(response.data.message || 'Account verification successful. Redirecting to login page.');
-                setTimeout(() => {
-                    navigate('/login');
-                }, 2000)
-            }
-        }catch (e){
-            setError(e.message || 'An error occurred. Please try again.');
-        }finally {
-            setIsLoading(false);
-        }
-    }
-
-    const handleReverification = async (e) => {
-        e.preventDefault();
+    const run = async (request, onSuccess) => {
         setIsLoading(true);
         setError('');
-
-        try{
-            const response = await authService.requestVerification(token);
-            if(response.status === 200){
-                setSuccess(response.data.message);
-                setIsRequestVerification(false);
-                setTimeout(() => {
-                    navigate('/home');
-                }, 2000)
-            }
-        }catch (e){
-            setError(e.message || 'An error occurred. Please try again.');
-        }finally {
+        setSuccess('');
+        try {
+            const {status, data} = await request();
+            if (status === 200) return onSuccess(data);
+            // 498 means the code or link has expired.
+            if (status === 498) setCanResend(true);
+            setError(apiMessage(data?.message, 'Something went wrong. Please try again.'));
+        } catch (err) {
+            setError(apiMessage(err.message, 'Something went wrong. Please try again.'));
+        } finally {
             setIsLoading(false);
         }
-    }
+    };
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        run(() => authService.verifyAccount(token, otp), (data) => {
+            setSuccess(data.message || 'Account verified. Taking you to the login page.');
+            setVerified(true);
+        });
+    };
+
+    // The old token is deleted on resend; the user continues from the link in the new email.
+    const resend = () => run(() => authService.requestVerification(token), (data) => {
+        setSuccess(data.message);
+        setCanResend(false);
+    });
 
     return (
-        <div>
-            <main className="flex flex-col w-[90%] md:w-2/5 mx-auto py-8 gap-4">
-                <form onSubmit={handleSubmit} method='post'>
-                    <fieldset className="w-full shadow-2xl p-9 rounded-md flex flex-col gap-5 text-blue-500">
-                        <span className="text-red-400 text-sm italic text-center capitalize">{error}</span>
-                        <span className="text-green-400 text-sm italic text-center capitalize">{success}</span>
-                        <div className="flex flex-col gap-2">
-                            <label htmlFor="otp" className="text-base md:text-lg">One Time Pin</label>
-                            <input
-                                name="otp"
-                                value={otp}
-                                onChange={(e) => setOtp(e.target.value)}
-                                className="border-2 border-blue-500 focus-visible:outline-blue-500 rounded-lg px-3 py-2"
-                                id="otp"
-                                type="text"
-                                placeholder="Enter OTP sent to your email address"
-                            />
-                            {isRequestVerification &&
-                                <button
-                                    onClick={handleReverification}
-                                    className="underline"
-                                >
-                                    Request reverification
-                                </button>}
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                            {
-                                isLoading ? spinner.buttonSpinner('Verifying OTP...') :
-                                    <button
-                                        className={`${isLoading && 'italic'} bg-blue-500 hover:text-blue-500 text-white hover:bg-white border-2 border-blue-500 rounded-lg px-3 py-2`}
-                                        id="submit"
-                                    >
-                                        Verify Account
-                                    </button>
-                            }
-                        </div>
-                    </fieldset>
-                </form>
-            </main>
-        </div>
-    )
-}
+        <AuthCard title="Verify your account" subtitle="Enter the one-time code we emailed you." error={error} success={success}>
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <Field label="One-time code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" value={otp} onChange={(e) => setOtp(e.target.value)} required />
+                <button type="submit" disabled={isLoading || verified} className="btn-primary w-full disabled:opacity-60">
+                    {isLoading ? 'Please wait…' : 'Verify account'}
+                </button>
+                {canResend && (
+                    <button type="button" onClick={resend} disabled={isLoading} className="w-full text-sm font-semibold text-brand-600 underline">
+                        Send me a new code
+                    </button>
+                )}
+            </form>
+        </AuthCard>
+    );
+};
 
 export default VerifyAccountPage;
