@@ -1,101 +1,83 @@
-import {HiCog, HiDotsVertical} from "react-icons/hi";
 import {useEffect, useState} from "react";
+import {FiBell} from "react-icons/fi";
+import {formatDistanceToNow} from "date-fns";
+import {toast, ToastContainer} from "react-toastify";
 import notificationService from "../../services/notificationService.js";
-import {toast} from "react-toastify";
 import Spinner from "../../components/Spinner.jsx";
 import NoDataComponent from "../../components/helpers/NoDataComponent.jsx";
 
 const Notification = () => {
     const [notifications, setNotifications] = useState([]);
-    const [loading, setLoading] = useState(false);
-
-    const getNotifications = async () => {
-        setLoading(true)
-        try{
-            const { notifications } = await notificationService.getNotifications()
-            setNotifications(notifications)
-        }catch (e) {
-            toast.error(e.message);
-        }finally {
-            setLoading(false)
-        }
-    }
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        document.title = '3ird Shortlet | Notification';
-        getNotifications()
+        document.title = '3ird Shortlet | Notifications';
 
-    }, [])
-
-    const handleMarkAllAsRead = async (e) => {
-        e.preventDefault()
-        try{
-            const { matchedCount } = await notificationService.markAllAsRead()
-
-            if(matchedCount > 0) {
-                toast.success('All notifications marked as read.')
-                setNotifications(prev =>
-                    prev.map(n => ({ ...n, readStatus: true }))
-                );
+        (async () => {
+            const {notifications: list, message} = await notificationService.getNotifications();
+            if (Array.isArray(list)) {
+                setNotifications([...list].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
             } else {
-                toast.error('An error occurred. Please try again.')
+                toast.error(message || 'Could not load your notifications');
             }
-        }catch (e) {
-            toast.error(e.message);
-        }
-    }
+            setLoading(false);
+        })();
+    }, []);
 
-    if(loading) return <Spinner />
+    const unread = notifications.filter((n) => !n.readStatus).length;
+    const setRead = (match) => setNotifications((list) => list.map((n) => match(n) ? {...n, readStatus: true} : n));
 
-    return <>
-        { notifications.length > 0 ?
-            <div className="rounded-3xl border border-blue-100 shadow-blue-100 shadow-lg flex gap-2 pb-4 flex-col">
-            <div className="flex items-center justify-between text-gray-600 p-4">
-                <p className="font-bold text-xl">Notifications</p>
-                <HiCog />
-            </div>
-            <div aria-live="polite" className="flex flex-col overflow-y-auto">
-                {notifications.map((notification, i) =>
-                    <article key={notification._id}
-                             className={`flex items-start justify-between gap-5 
-                         ${i !== (notifications.length - 1) ? 'border-b' : ''} 
-                         ${i === 0 ? 'border-t' : ''}
-                          border-gray-300 px-4 py-5 
-                          ${!notification.readStatus ? 'bg-blue-100' : 'bg-transparent'}`}
-                    >
-                        <div className="flex items-center gap-3">
-                            <div className="relative">
-                                <img src={notification.image} alt={`Avatar of notification ${notification._id}`} className="rounded-full w-10 h-10" />
-                                {!notification.readStatus && <span className="absolute top-0 right-1 w-2 h-2 bg-green-500 rounded-full"></span>}
+    const markOne = async (id) => {
+        const {notification, message} = await notificationService.getNotification(id);
+        if (notification) setRead((n) => n._id === id);
+        else toast.error(message || 'Could not update this notification');
+    };
+
+    const markAll = async () => {
+        const {matchedCount, message} = await notificationService.markAllAsRead();
+        if (matchedCount !== undefined) setRead(() => true);
+        else toast.error(message || 'Could not update your notifications');
+    };
+
+    if (loading) return <Spinner />;
+
+    return (
+        <div className="mx-auto max-w-3xl">
+            <ToastContainer />
+            <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h1 className="text-3xl font-semibold text-brand-800">Notifications</h1>
+                    <p className="mt-1 text-sm text-gray-500" aria-live="polite">{unread ? `${unread} unread` : "You're all caught up"}</p>
+                </div>
+                {unread > 0 && <button type="button" onClick={markAll} className="btn-outline !py-2">Mark all as read</button>}
+            </header>
+
+            {notifications.length === 0 ? (
+                <NoDataComponent title="No notifications" description="Booking updates will appear here." />
+            ) : (
+                <ul className="divide-y divide-sand-200 overflow-hidden rounded-2xl border border-sand-200 bg-white">
+                    {notifications.map((notification) => (
+                        <li key={notification._id} className={`flex items-start gap-4 p-4 ${notification.readStatus ? '' : 'bg-brand-50'}`}>
+                            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sand-100 text-brand-600">
+                                <FiBell />
+                                {/* A broken image is hidden so that the bell shows instead. */}
+                                {notification.image && <img src={notification.image} alt="" onError={(e) => e.currentTarget.remove()} className="absolute inset-0 h-full w-full object-cover" />}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                <p className={`text-sm ${notification.readStatus ? 'text-gray-600' : 'font-bold'}`}>{notification.message}</p>
+                                {notification.createdAt && <p className="mt-1 text-xs text-gray-500">{formatDistanceToNow(new Date(notification.createdAt), {addSuffix: true})}</p>}
                             </div>
-                            <div>
-                                <p>{notification.message}</p>
-                                <span className="text-gray-500 text-sm">{notification.time}</span>
-                            </div>
-                        </div>
-                        <button
-                            aria-label="Notification options"
-                            title="Notification options"
-                            className="flex items-center justify-center text-gray-500 text-lg"
-                        >
-                            <HiDotsVertical />
-                        </button>
-
-                    </article>
-                )}
-            </div>
-            <button onClick={handleMarkAllAsRead}
-                    className="flex items-center w-full text-black px-3 rounded-lg">
-                Mark all as read
-            </button>
+                            {!notification.readStatus && (
+                                <button type="button" onClick={() => markOne(notification._id)} className="shrink-0 text-xs font-bold text-brand-600 hover:underline">
+                                    Mark as read
+                                </button>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
-            :
-            <NoDataComponent
-                title="No Notifications"
-                description="You're all caught up!"
-            />
-        }
-    </>
-}
+    );
+};
 
 export default Notification;

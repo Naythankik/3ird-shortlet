@@ -1,120 +1,98 @@
 import {useEffect, useState} from "react";
-import authService from "../../services/authService.js";
-import Spinner from "../../components/Spinner.jsx";
-import userService from "../../services/userService.js";
+import {Link} from "react-router-dom";
+import {FiUser} from "react-icons/fi";
 import {toast, ToastContainer} from "react-toastify";
+import authService from "../../services/authService.js";
+import userService from "../../services/userService.js";
+import Spinner from "../../components/Spinner.jsx";
+import Field from "../../components/ui/Field.jsx";
+
+const fields = [
+    {name: 'firstName', label: 'First name', autoComplete: 'given-name'},
+    {name: 'lastName', label: 'Last name', autoComplete: 'family-name'},
+    {name: 'email', label: 'Email', type: 'email', autoComplete: 'email'},
+    {name: 'telephone', label: 'Telephone', type: 'tel', autoComplete: 'tel'},
+];
 
 const Profile = () => {
     const [user, setUser] = useState({});
-    const [newUser, setNewUser] = useState({});
-    const [loading, setLoading] = useState(false);
-
-    const handleInformationSubmission = async (e) => {
-        e.preventDefault()
-        try{
-            const data = await userService.updateUser(newUser)
-            setUser(prev => ({...prev, ...data}))
-            setNewUser({})
-            toast.success('Profile updated successfully')
-        }catch (e){
-            toast.error(e.message || 'An error occurred. Please try again.');
-        }
-    }
+    const [changes, setChanges] = useState({});
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
-        const userProfile = async () => {
-            setLoading(true);
+        document.title = '3ird Shortlet | Profile';
+
+        (async () => {
             try {
-                const { profile } = await authService.getUserProfile();
+                const {profile, message} = await authService.getUserProfile();
+                if (!profile) throw new Error(message || 'Could not load your profile');
                 setUser(profile);
             } catch (e) {
-                console.error(e.message);
+                toast.error(e.message);
             } finally {
                 setLoading(false);
             }
-        };
-        userProfile();
+        })();
     }, []);
 
-    if(loading) return <Spinner />
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        try {
+            const updated = await userService.updateUser(changes);
+            setUser((previous) => ({...previous, ...updated}));
+            setChanges({});
+            toast.success('Profile updated');
+        } catch (err) {
+            toast.error(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    if (loading) return <Spinner />;
 
     return (
-       <>
-           <ToastContainer />
+        <div className="mx-auto max-w-3xl">
+            <ToastContainer />
+            <h1 className="mb-6 text-3xl font-semibold text-brand-800">My profile</h1>
 
-           <div className="w-[98%] mx-auto grid grid-cols-1 md:grid-cols-[2fr_5fr] divide-y-2 md:divide-x-2 border bg-white items-start border-gray-400 rounded-md">
-               <section className="py-3 px-4 grid gap-4 w-full">
-                   <h2 className="text-lg font-bold mb-2">Account Management</h2>
-                   <img src={user?.profilePicture} alt="profile" className="w-full h-64 rounded-md" />
-                   <div className="border rounded-lg p-4 w-full bg-blue-50">
-                       <button className="border py-1 w-full rounded-lg bg-white">Upload Photo</button>
-                   </div>
-                   <form className="grid gap-3 mt-4" action="" method="post">
-                       <div className="grid gap-2">
-                           <label htmlFor="oldPassword">Old Password</label>
-                           <input type="password" id="oldPassword" className="border rounded-lg p-2 w-full" />
-                       </div>
-                       <div className="grid gap-2">
-                           <label htmlFor="newPassword">New Password</label>
-                           <input type="password" id="newPassword" className="border rounded-lg p-2 w-full" />
-                       </div>
-                       <div className="grid gap-2">
-                           <label htmlFor="confirmNewPassword">Confirm New Password</label>
-                           <input type="password" id="confirmNewPassword" className="border rounded-lg p-2 w-full" />
-                       </div>
-                       <button type="submit" className="border py-2 w-full rounded-lg bg-white">Change Password</button>
-                   </form>
-               </section>
-               <section className="py-3 px-4 grid gap-4 w-full">
-                   <h2 className="text-lg font-bold mb-2">Profile Information</h2>
-                   <form className="grid gap-3" onSubmit={handleInformationSubmission} method="post">
-                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                           <div className="grid gap-2">
-                               <label htmlFor="firstName">First Name</label>
-                               <input
-                                   type="text"
-                                   value={newUser.firstName ?? user.firstName ?? ''}
-                                   onChange={(e) => setNewUser(prev => ({...prev, firstName: e.target.value}))}
-                                   name="firstName"
-                                   id="firstName"
-                                   className="border rounded-lg p-2 w-full" />
-                           </div>
-                           <div className="grid gap-2">
-                               <label htmlFor="lastName">Last Name</label>
-                               <input
-                                   type="text"
-                                   value={newUser.lastName ?? user.lastName ?? ''}
-                                   onChange={(e) => setNewUser(prev => ({...prev, lastName: e.target.value}))}
-                                   name="lastName"
-                                   id="lastName"
-                                   className="border rounded-lg p-2 w-full" />
-                           </div>
-                           <div className="grid gap-2">
-                               <label htmlFor="email">Email</label>
-                               <input
-                                   type="email"
-                                   value={newUser.email ?? user.email ?? ''}
-                                   onChange={(e) => setNewUser(prev => ({...prev, email: e.target.value}))}
-                                   name="email"
-                                   id="email"
-                                   className="border rounded-lg p-2 w-full" />
-                           </div>
-                           <div className="grid gap-2">
-                               <label htmlFor="telephone">Telephone</label>
-                               <input
-                                   type="tel"
-                                   value={newUser.telephone ?? user.telephone ?? ''}
-                                   onChange={(e) => setNewUser(prev => ({...prev, telephone: e.target.value}))}
-                                   name="telephone"
-                                   id="telephone"
-                                   className="border rounded-lg p-2 w-full" />
-                           </div>
-                       </div>
-                       <button type="submit" disabled={!Object.keys(newUser).length} className="border py-2 w-full rounded-lg bg-white">Update Information</button>
-                   </form>
-               </section>
-           </div></>
-    )
-}
+            <div className="mb-5 flex items-center gap-4 rounded-2xl border border-sand-200 bg-white p-5">
+                <span className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sand-100 text-3xl text-brand-600">
+                    <FiUser />
+                    {user.profilePicture && <img src={user.profilePicture} alt="" onError={(e) => e.currentTarget.remove()} className="absolute inset-0 h-full w-full object-cover" />}
+                </span>
+                <div className="min-w-0">
+                    <p className="text-xl font-bold">{[user.firstName, user.lastName].filter(Boolean).join(' ')}</p>
+                    <p className="truncate text-sm text-gray-500">{user.email}</p>
+                </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="rounded-2xl border border-sand-200 bg-white p-5">
+                <h2 className="mb-4 text-xl font-semibold text-brand-800">Personal information</h2>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {fields.map((field) => (
+                        <Field
+                            key={field.name}
+                            {...field}
+                            value={changes[field.name] ?? user[field.name] ?? ''}
+                            onChange={(e) => setChanges((previous) => ({...previous, [field.name]: e.target.value}))}
+                            required
+                        />
+                    ))}
+                </div>
+                <button type="submit" disabled={saving || !Object.keys(changes).length} className="btn-primary mt-5 disabled:opacity-50">
+                    {saving ? 'Saving…' : 'Save changes'}
+                </button>
+            </form>
+
+            <p className="mt-5 text-sm text-gray-600">
+                To change your password, log out and use{' '}
+                <Link to="/forget-password" className="font-semibold text-brand-600 underline">Forgot password</Link>.
+            </p>
+        </div>
+    );
+};
 
 export default Profile;

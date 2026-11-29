@@ -34,7 +34,7 @@ class AuthService {
      */
     async login(user) {
         try {
-            const { data, status } = await axios.post('auth/login', user);
+            const { data, status } = await axios.post('auth/login', { email: user.email, password: user.password });
 
             if(status === 200) {
                 const { user: profile, access_token: token } = data;

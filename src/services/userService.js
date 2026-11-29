@@ -4,17 +4,17 @@ class UserService {
     /**
      * Update user.
      *
-     * @returns {Promise<object>}
-     * @throws {{message: string, status?: number, data?: any}}
-     * @param body
+     * @param {object} body
+     * @returns {Promise<object>} The updated user
+     * @throws {Error} When the API does not accept the update
      */
     async updateUser(body) {
-        try {
-            const { data: { user } }   = await axios.put('user/profile', body);
-            return user;
-        } catch (error) {
-            throw error
+        // The axios instance resolves on every status, so failures must be thrown here.
+        const { data } = await axios.put('user/profile', body);
+        if (!data?.user) {
+            throw new Error([data?.message].flat().filter(Boolean).join('. ') || 'Could not update your profile');
         }
+        return data.user;
     }
 }
 

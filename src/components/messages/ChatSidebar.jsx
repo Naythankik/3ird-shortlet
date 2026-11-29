@@ -1,40 +1,27 @@
-import { FaMagnifyingGlass } from "react-icons/fa6";
-import ChatItem from "./ChatItem";
+import {useState} from "react";
+import {FiSearch} from "react-icons/fi";
+import ChatItem from "./ChatItem.jsx";
 
-const ChatSidebar = ({ chats, userId, openConversation, viewConversation }) => {
+const ChatSidebar = ({chats, otherPerson, activeId, onOpen}) => {
+    const [query, setQuery] = useState('');
+    const rows = chats
+        .map((chat) => ({chat, person: otherPerson(chat)}))
+        .filter(({person}) => person && `${person.firstName} ${person.lastName}`.toLowerCase().includes(query.trim().toLowerCase()));
+
     return (
-        <div
-            style={{ scrollbarWidth: 'none'}}
-            className={`${viewConversation !== null ? 'hidden' : 'grid'} md:sticky md:top-4 md:grid rounded-md rounded-r-none overflow-y-scroll content-start h-[calc(100dvh-8rem)] md:h-[calc(100vh-4rem)] md:border-r border-gray-500`}>
-            <form className="pb-0 md:pb-3 border-b border-gray-300">
-                <div className="relative bg-white rounded-3xl p-3 flex md:justify-end text-base">
-                    <input
-                        type="text"
-                        className="border-0 outline-0 text-gray-400 placeholder:text-gray-300 pl-6 md:pl-14"
-                        id="search"
-                        placeholder="Search Here ..."
-                    />
-                    <button className="text-gray-300 text-lg absolute top-1/2 left-3 transform -translate-y-1/2">
-                        <FaMagnifyingGlass />
-                    </button>
-                </div>
-            </form>
-
-            <section className="flex flex-col w-full">
-                {chats?.map((c, id) =>
-                    c.participants
-                        .filter((cha) => cha.id !== userId)
-                        .map((chat, index) => (
-                            <ChatItem
-                                key={`${id}-${index}`}
-                                chat={chat}
-                                conversation={c}
-                                openConversation={openConversation}
-                                active={viewConversation === c.id}
-                            />
-                        ))
-                )}
-            </section>
+        <div className={`${activeId ? 'hidden md:flex' : 'flex'} min-h-0 flex-col border-sand-200 md:border-r`}>
+            <label className="flex items-center gap-2 border-b border-sand-200 px-4 text-gray-400">
+                <FiSearch />
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name" aria-label="Search conversations by name" className="w-full bg-transparent py-3 text-sm text-ink focus:outline-none" />
+            </label>
+            <ul className="flex-1 overflow-y-auto">
+                {rows.map(({chat, person}) => (
+                    <li key={chat.id}>
+                        <ChatItem chat={chat} person={person} active={chat.id === activeId} onOpen={onOpen} />
+                    </li>
+                ))}
+            </ul>
+            {rows.length === 0 && <p className="p-4 text-center text-sm text-gray-500">{chats.length ? 'No matching conversations.' : 'No conversations yet.'}</p>}
         </div>
     );
 };

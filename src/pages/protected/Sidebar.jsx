@@ -3,6 +3,7 @@ import {FiBell, FiCalendar, FiGrid, FiHeart, FiHome, FiLogOut, FiMenu, FiMessage
 import authService from "../../services/authService.js";
 import {useEffect, useState} from "react";
 import Logo from "../../components/ui/Logo.jsx";
+import socket from "../../api/socket.js";
 
 // `match` lists the path prefixes that keep a menu item highlighted.
 const menus = [
@@ -36,6 +37,7 @@ const Sidebar = () => {
     useEffect(() => setIsOpen(false), [pathname]);
 
     const logout = () => {
+        socket.disconnect();
         authService.logout();
         navigate('/login');
     };

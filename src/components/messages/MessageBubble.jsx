@@ -1,45 +1,27 @@
+import {format, isSameDay, isToday, isYesterday} from "date-fns";
 import {formattedDate} from "../../utils/dateUtils.js";
-import {format, isToday, isYesterday} from "date-fns";
 
-const MessageBubble = ({index, conversation, previousMessage, userId }) => {
+const dayLabel = (date) => {
+    if (isToday(date)) return 'Today';
+    if (isYesterday(date)) return 'Yesterday';
+    return format(date, 'd MMMM yyyy');
+};
 
-    const formatChatDate = (dateStr) => {
-        const date = new Date(dateStr);
-        if (isToday(date)) return 'Today';
-        if (isYesterday(date)) return 'Yesterday';
-        return format(date, 'MMMM d, yyyy');
-    }
+const MessageBubble = ({message, previous, own}) => {
+    const sent = new Date(message.createdAt);
+    const newDay = !previous || !isSameDay(sent, new Date(previous.createdAt));
 
-    const shouldShowDateSeparator = () => {
-        if (!previousMessage) return true;
-        const prevDate = new Date(previousMessage.createdAt);
-        const currDate = new Date(conversation.createdAt);
-        return prevDate.toDateString() !== currDate.toDateString();
-    };
-
-    return <div key={index}>
-        <p className="hidden text-center text-xs text-gray-300">1 new message</p>
-        {shouldShowDateSeparator() && (
-            <p className="bg-gray-200 text-center px-5 rounded-lg font-thin text-sm my-4 w-fit mx-auto">
-                {formatChatDate(conversation.createdAt)}
-            </p>
-        )}
-
-        <div className={`w-full flex ${conversation.sender.id === userId ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-lg w-fit flex gap-1 ${conversation.sender.id === userId ? 'flex-row' : 'flex-row-reverse'}`}>
-                <span className="text-gray-400 text-nowrap text-[10px] content-center">{formattedDate(conversation.createdAt)}</span>
-                <pre
-                    className={`p-2 rounded-xl font-normal text-gray-800 text-wrap text-base ${conversation.sender.id === userId ? 'bg-blue-100 rounded-br-none' : 'bg-blue-300 rounded-bl-none'}`}
-                    style={{fontFamily: 'inherit'}}
-                >
-                    {conversation.text}
-                </pre>
-                <div className="content-end">
-                    <img src={conversation?.sender?.profilePicture} alt="avatar" className="min-w-6 h-6 rounded-full" />
+    return (
+        <>
+            {newDay && <p className="mx-auto rounded-full bg-sand-100 px-3 py-1 text-xs text-gray-500">{dayLabel(sent)}</p>}
+            <div className={`flex ${own ? 'justify-end' : 'justify-start'}`}>
+                <div className={`max-w-[80%] rounded-2xl px-4 py-2 ${own ? 'rounded-br-sm bg-brand-500 text-white' : 'rounded-bl-sm bg-sand-100'}`}>
+                    <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+                    <p className={`mt-1 text-right text-[10px] ${own ? 'text-white/70' : 'text-gray-500'}`}>{formattedDate(message.createdAt)}</p>
                 </div>
             </div>
-        </div>
-    </div>
-}
+        </>
+    );
+};
 
 export default MessageBubble;
