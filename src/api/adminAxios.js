@@ -3,7 +3,6 @@ import axios from 'axios';
 /** Requests made as an admin. Kept apart from the guest client, which sends the guest token. */
 const adminApi = axios.create({
     baseURL: import.meta.env.VITE_API_URL,
-    headers: {"Content-Type": "application/json"},
     timeout: import.meta.env.VITE_AXIOS_TIMEOUT,
     withCredentials: true,
     validateStatus: () => true,

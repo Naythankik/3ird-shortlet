@@ -1,8 +1,8 @@
 import adminApi from "../api/adminAxios.js";
 
 // The client resolves on every status, so failures are thrown here.
-const send = async (method, url, body) => {
-    const {status, data} = await adminApi.request({method, url, data: body});
+const send = async (method, url, body, options) => {
+    const {status, data} = await adminApi.request({method, url, data: body, ...options});
     if (status !== 200) {
         throw new Error([data?.message].flat().filter(Boolean).join('. ') || 'Something went wrong');
     }
@@ -45,6 +45,20 @@ class AdminService {
     async getApartments(page) {
         const {apartments, pagination} = await send('get', `admin/apartments?page=${page}&limit=15`);
         return {items: asList(apartments), pagination};
+    }
+
+    async getApartment(id) {
+        const {apartment} = await send('get', `admin/apartments/${id}/edit`);
+        return apartment;
+    }
+
+    /** Creates an apartment, or updates the one with the given id. */
+    saveApartment(id, details, photos) {
+        const form = new FormData();
+        form.append('data', JSON.stringify(details));
+        photos.forEach((photo) => form.append('images', photo));
+        // Uploads take longer than other requests.
+        return send(id ? 'put' : 'post', id ? `admin/apartments/${id}` : 'admin/apartments', form, {timeout: 120000});
     }
 
     deleteUser(id) {

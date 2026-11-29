@@ -2,7 +2,7 @@ import {useCallback, useEffect, useState} from "react";
 import {FiTrash2} from "react-icons/fi";
 
 /** Paged list whose rows can be deleted after a second, confirming click. */
-const ManagedList = ({title, noun, load, remove, nameOf, renderRow}) => {
+const ManagedList = ({title, noun, load, remove, nameOf, renderRow, headerAction, rowAction}) => {
     const [page, setPage] = useState(1);
     const [state, setState] = useState({items: [], totalPages: 1, loading: true});
     const [confirming, setConfirming] = useState(null);
@@ -45,7 +45,10 @@ const ManagedList = ({title, noun, load, remove, nameOf, renderRow}) => {
 
     return (
         <div>
-            <h1 className="mb-5 text-3xl font-semibold text-brand-800">{title}</h1>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-3xl font-semibold text-brand-800">{title}</h1>
+                {headerAction}
+            </div>
             {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
             {notice && <p role="status" className="mb-4 rounded-xl bg-brand-50 p-3 text-sm text-brand-700">{notice}</p>}
 
@@ -63,7 +66,10 @@ const ManagedList = ({title, noun, load, remove, nameOf, renderRow}) => {
                                     <button type="button" disabled={busy} onClick={() => setConfirming(null)} className="btn border-sand-200 !px-4 !py-2">Keep</button>
                                 </div>
                             ) : (
-                                <button type="button" onClick={() => setConfirming(item.id)} aria-label={`Delete ${nameOf(item)}`} className="rounded-full p-3 text-red-700 hover:bg-red-50"><FiTrash2 /></button>
+                                <div className="flex items-center gap-1">
+                                    {rowAction?.(item)}
+                                    <button type="button" onClick={() => setConfirming(item.id)} aria-label={`Delete ${nameOf(item)}`} className="rounded-full p-3 text-red-700 hover:bg-red-50"><FiTrash2 /></button>
+                                </div>
                             )}
                         </li>
                     ))}
