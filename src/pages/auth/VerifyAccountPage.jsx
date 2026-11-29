@@ -20,6 +20,7 @@ const VerifyAccountPage = () => {
             const response = await authService.verifyAccount(token, otp);
 
             if(response.status === 498){
+                setError(response.data.message);
                 setIsRequestVerification(true);
             }
 
@@ -44,11 +45,11 @@ const VerifyAccountPage = () => {
         try{
             const response = await authService.requestVerification(token);
             if(response.status === 200){
+                // The old token is deleted; the user continues from the link in the new email.
                 setSuccess(response.data.message);
                 setIsRequestVerification(false);
-                setTimeout(() => {
-                    navigate('/home');
-                }, 2000)
+            }else{
+                setError(response.data.message || 'Unable to request a new code.');
             }
         }catch (e){
             setError(e.message || 'An error occurred. Please try again.');

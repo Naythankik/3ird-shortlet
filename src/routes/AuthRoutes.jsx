@@ -50,6 +50,11 @@ const AuthRoutes =
             element: <AuthGuard element={<VerifyAccountPage />} isAuthRequired={false} />
         },
         {
+            // Path used by the backend's re-verification email
+            path: 'account/verification/:token',
+            element: <AuthGuard element={<VerifyAccountPage />} isAuthRequired={false} />
+        },
+        {
             path: '/forget-password',
             element: <AuthGuard element={<ForgetPasswordPage />} isAuthRequired={false} />
         },

@@ -99,10 +99,13 @@ class AuthService {
      */
     async refreshToken() {
         try {
-            const { data: { access_token } } =
-                await axios.post('auth/refresh-token');
-            this.setToken(access_token);
-            return access_token;
+            const { data, status } = await axios.post('auth/refresh-token');
+            // The axios instance resolves on every status, so failures must be thrown here.
+            if (status !== 200 || !data?.access_token) {
+                throw new Error(data?.message || 'Unable to refresh the session');
+            }
+            this.setToken(data.access_token);
+            return data.access_token;
         } catch (error) {
             this.logout();
             throw error;
@@ -118,7 +121,7 @@ class AuthService {
      */
     async requestVerification(token) {
         try {
-            return await axios.post(`auth/request-verification/${token}`)
+            return await axios.post(`auth/verify/request/${token}`)
         } catch (error) {
             throw this.handleApiError(error)
         }

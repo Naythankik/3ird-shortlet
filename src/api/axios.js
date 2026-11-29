@@ -23,13 +23,18 @@ instance.interceptors.request.use((config) => {
 instance.interceptors.response.use(async (response) => {
     const { status, config } = response;
 
+    // Never refresh in response to the refresh call itself, and retry a request only once.
+    if (config.url === 'auth/refresh-token' || config._retried) {
+        return response;
+    }
+
     if (status === 401 || response?.data?.message === "Access denied. Token has expired") {
         const token = authService.getToken();
 
         if (token) {
             try {
                 await authService.refreshToken();
-                return instance(config);
+                return instance({ ...config, _retried: true });
             } catch (error) {
                 console.log(error)
                 authService.logout();
