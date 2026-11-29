@@ -6,12 +6,14 @@ import Spinner from "../../../components/Spinner.jsx";
 import NoDataComponent from "../../../components/helpers/NoDataComponent.jsx";
 import StatusBadge from "../../../components/ui/StatusBadge.jsx";
 import PriceSummary from "../../../components/ui/PriceSummary.jsx";
+import CancelBooking from "../../../components/CancelBooking.jsx";
+import ReviewForm from "../../../components/ReviewForm.jsx";
 import useBooking from "../../../utils/useBooking.js";
-import {canPay, formatDay, paymentLink} from "../../../utils/booking.js";
+import {canCancel, canPay, canReview, formatDay, paymentLink} from "../../../utils/booking.js";
 
 const BookingDetails = () => {
     const {bookingId} = useParams();
-    const {booking, loading, error} = useBooking(bookingId);
+    const {booking, loading, error, reload} = useBooking(bookingId);
 
     useEffect(() => {
         document.title = '3ird Shortlet | Booking Details';
@@ -101,6 +103,8 @@ const BookingDetails = () => {
                             </div>
                         )}
                     </section>
+
+                    {canReview(booking) && apartment.id && <ReviewForm apartmentId={apartment.id} />}
                 </div>
 
                 <aside className="space-y-4 rounded-2xl border border-sand-200 bg-white p-5 lg:sticky lg:top-6">
@@ -109,6 +113,7 @@ const BookingDetails = () => {
                     {canPay(booking) && <Link to={paymentLink(booking)} className="btn-accent w-full">Pay now</Link>}
                     <button type="button" onClick={downloadInvoice} className="btn-outline w-full"><FiDownload /> Download invoice</button>
                     {apartment.id && <Link to={`/apartment/${apartment.id}`} className="block text-center text-sm font-semibold text-brand-600 hover:underline">View apartment</Link>}
+                    {canCancel(booking) && <CancelBooking booking={booking} onCancelled={reload} />}
                 </aside>
             </div>
         </article>

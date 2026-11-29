@@ -5,7 +5,7 @@ import bookingService from "../../../services/bookingService.js";
 import NoDataComponent from "../../../components/helpers/NoDataComponent.jsx";
 import StatusBadge from "../../../components/ui/StatusBadge.jsx";
 import {formatNaira} from "../../../utils/currency.js";
-import {canPay, countNights, formatDay, paymentLink} from "../../../utils/booking.js";
+import {canPay, canReview, countNights, formatDay, paymentLink} from "../../../utils/booking.js";
 
 const LIMIT = 15;
 const finished = ['cancelled', 'completed', 'checked_out', 'no_show'];
@@ -90,6 +90,7 @@ const Booking = () => {
                                             <p className="text-lg font-bold">{formatNaira(booking.totalPrice)}</p>
                                             <div className="flex flex-wrap gap-2">
                                                 <Link to={`/bookings/${booking.id}`} className="btn-outline !px-4 !py-2">View details</Link>
+                                                {canReview(booking) && apartment.id && <Link to={`/bookings/${booking.id}`} state={{review: true}} className="btn-outline !px-4 !py-2">Leave a review</Link>}
                                                 {canPay(booking) && apartment.id && <Link to={paymentLink(booking)} className="btn-accent !px-4 !py-2">Pay now</Link>}
                                                 {finished.includes(booking.bookingStatus) && apartment.id && <Link to={`/apartment/${apartment.id}`} className="btn-primary !px-4 !py-2">Book again</Link>}
                                             </div>
