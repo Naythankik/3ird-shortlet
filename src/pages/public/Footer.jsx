@@ -1,43 +1,38 @@
 import {Link} from 'react-router-dom';
-import { FaFacebook, FaHome, FaInstagram, FaLinkedin, FaTwitter } from "react-icons/fa";
+import Logo from "../../components/ui/Logo.jsx";
+import Disclaimer from "../../components/ui/Disclaimer.jsx";
 
-const Footer = () => {
-    return (
-        <footer className="w-full bg-blue-500 text-white px-10 pt-16 pb-40 uppercase">
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-[1fr_2fr_1fr] items-start">
+const columns = [
+    {title: 'Explore', links: [['Rooms & rates', '/#rooms'], ['Services', '/services'], ['Pricing', '/pricing'], ['Blogs', '/blogs']]},
+    {title: 'Company', links: [['About', '/about'], ['Contact', '/contact'], ['FAQ', '/#faq']]},
+    {title: 'Account', links: [['Log in', '/login'], ['Sign up', '/register']]},
+];
 
-                <div className="flex items-center gap-2 justify-center md:justify-start text-2xl font-extrabold text-nowrap">
-                    <FaHome/>
-                    <span>3ird-shortlet</span>
-                </div>
-
-                <div className="flex flex-col gap-6 items-center md:flex-row md:justify-around">
-                    <div className="flex flex-col gap-2 items-center md:items-start">
-                        <Link to="/pricing">Pricing</Link>
-                        <Link to="/blogs">Blogs</Link>
-                        <Link to="/contact">Contact</Link>
-                    </div>
-                    <div className="flex flex-col gap-2 items-center md:items-start">
-                        <Link to="/about">About</Link>
-                        <Link to="#faq">FAQ</Link>
-                        <Link to="/terms">Terms</Link>
-                    </div>
-                    <div className="flex flex-col gap-2 items-center md:items-start">
-                        <Link to="/privacy">Privacy</Link>
-                        <Link to="/support">Support</Link>
-                        <Link to="/login">Login</Link>
-                    </div>
-                </div>
-
-                <div className="flex justify-center md:justify-end gap-4 text-xl">
-                    <Link to="#"><FaFacebook/></Link>
-                    <Link to="#"><FaTwitter/></Link>
-                    <Link to="#"><FaInstagram/></Link>
-                    <Link to="#"><FaLinkedin/></Link>
-                </div>
+const Footer = () => (
+    <footer className="bg-brand-900 text-white">
+        <div className="container-page grid gap-10 py-14 md:grid-cols-[2fr_1fr_1fr_1fr]">
+            <div>
+                <Logo tone="light" />
+                <p className="mt-3 max-w-xs text-sm text-white/70">Furnished shortlet apartments in Nigeria for work, holidays and weekends away.</p>
             </div>
-        </footer>
-    );
-};
+            {columns.map((column) => (
+                <nav key={column.title} aria-label={column.title}>
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent-300">{column.title}</p>
+                    <ul className="mt-4 space-y-3 text-sm">
+                        {column.links.map(([name, path]) => (
+                            <li key={path}><Link to={path} className="text-white/80 hover:text-white">{name}</Link></li>
+                        ))}
+                    </ul>
+                </nav>
+            ))}
+        </div>
+        <div className="border-t border-white/10">
+            <Disclaimer className="container-page pt-5 text-center text-white/70" />
+        </div>
+        <p className="py-4 text-center text-xs text-white/60">
+            © {new Date().getFullYear()} 3ird Shortlet
+        </p>
+    </footer>
+);
 
 export default Footer;

@@ -5,7 +5,7 @@ const ChatSidebar = ({ chats, userId, openConversation, viewConversation }) => {
     return (
         <div
             style={{ scrollbarWidth: 'none'}}
-            className={`${viewConversation !== null ? 'hidden' : 'grid'} md:sticky md:top-4 md:grid rounded-md rounded-r-none overflow-y-scroll content-start h-[96vh] md:border-r border-gray-500`}>
+            className={`${viewConversation !== null ? 'hidden' : 'grid'} md:sticky md:top-4 md:grid rounded-md rounded-r-none overflow-y-scroll content-start h-[calc(100dvh-8rem)] md:h-[calc(100vh-4rem)] md:border-r border-gray-500`}>
             <form className="pb-0 md:pb-3 border-b border-gray-300">
                 <div className="relative bg-white rounded-3xl p-3 flex md:justify-end text-base">
                     <input

@@ -30,7 +30,7 @@ const MessageBubble = ({index, conversation, previousMessage, userId }) => {
                 <span className="text-gray-400 text-nowrap text-[10px] content-center">{formattedDate(conversation.createdAt)}</span>
                 <pre
                     className={`p-2 rounded-xl font-normal text-gray-800 text-wrap text-base ${conversation.sender.id === userId ? 'bg-blue-100 rounded-br-none' : 'bg-blue-300 rounded-bl-none'}`}
-                    style={{fontFamily: "'Montserrat', sans-serif"}}
+                    style={{fontFamily: 'inherit'}}
                 >
                     {conversation.text}
                 </pre>

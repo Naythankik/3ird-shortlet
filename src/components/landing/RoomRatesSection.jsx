@@ -1,28 +1,22 @@
 import ArticleSection from "./ArticleSection";
 import ApartmentList from "./ApartmentList.jsx";
+import Carousel from "../ui/Carousel.jsx";
+import Reveal from "../ui/Reveal.jsx";
 
-const RoomRatesSection = () => {
-    return (
-        <section className="flex flex-col justify-between px-6 md:px-20 py-6 md:py-16 gap-4 md:gap-10">
-            <h2 className="text-center w-full text-lg md:text-2xl font-bold leading-tight text-blue-800 uppercase">
-                Our Rooms & Rates
-            </h2>
-
-            <div className="flex flex-nowrap overflow-x-scroll justify-evenly gap-6 px-2 md:px-6 py-4"
-                 style={{ scrollbarWidth: "none" }}>
-                {ApartmentList.map((apartment, index) => (
-                    <ArticleSection
-                        key={index}
-                        title={apartment.title}
-                        description={apartment.description}
-                        image={apartment.image}
-                        price={apartment.price}
-                    />
-                ))}
+const RoomRatesSection = () => (
+    <section id="rooms" className="container-page scroll-mt-16 py-16 md:scroll-mt-20 md:py-24">
+        <Reveal>
+            <p className="eyebrow">Rooms & rates</p>
+            <h2 className="section-title mt-2">Find the space that fits your stay</h2>
+            <div className="mt-8">
+                <Carousel label="apartments">
+                    {ApartmentList.map((apartment) => (
+                        <ArticleSection key={apartment.title} {...apartment} />
+                    ))}
+                </Carousel>
             </div>
-        </section>
-    );
-}
-
+        </Reveal>
+    </section>
+);
 
 export default RoomRatesSection;

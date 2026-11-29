@@ -1,153 +1,121 @@
-import React, {useEffect, useState} from "react";
-import bookingService from "../services/bookingService.js";
+import {useState} from "react";
+import {Link} from "react-router-dom";
+import {addDays, differenceInCalendarDays, format, parseISO} from "date-fns";
 import {toast} from "react-toastify";
-import Spinner from "./Spinner.jsx";
+import bookingService from "../services/bookingService.js";
+import {formatNaira} from "../utils/currency.js";
+
+const toInputDate = (date) => format(date, 'yyyy-MM-dd');
+const dayAfter = (value) => toInputDate(addDays(parseISO(value), 1));
+const inputClass = "mt-1 w-full min-w-0 rounded-xl border border-sand-200 bg-sand-50 px-3 py-2.5 text-sm font-medium normal-case tracking-normal text-ink focus:border-brand-500 focus:outline-none";
+const labelClass = "block text-xs font-bold uppercase tracking-wider text-brand-700";
 
 const BookingCard = ({apartment}) => {
-    const today = new Date().toISOString().split('T')[0];
+    // The API requires check-in to be after the current moment.
+    const tomorrow = toInputDate(addDays(new Date(), 1));
 
-    const [checkIn, setCheckIn] = useState("");
-    const [checkOut, setCheckOut] = useState("");
+    const [checkIn, setCheckIn] = useState('');
+    const [checkOut, setCheckOut] = useState('');
     const [guests, setGuests] = useState(1);
-    const [nights, setNights] = useState(1)
-    const [totalPrice, setTotalPrice] = useState(0)
-    const [price, setPrice] = useState(0)
-    const [cautionFee, setCautionFee] = useState(0)
-    const [specialRequest, setSpecialRequest] = useState("");
-    const [isLoading, setIsLoading] = useState(false)
+    const [specialRequests, setSpecialRequests] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [isBooked, setIsBooked] = useState(false);
+
+    const nights = checkIn && checkOut ? Math.max(differenceInCalendarDays(parseISO(checkOut), parseISO(checkIn)), 0) : 0;
+    const stayPrice = nights * Number(apartment.price);
+    const cautionFee = Number(apartment.cautionFee) || 0;
+
+    // Mirrors the API: an active discount applies to the stay, not to the caution fee.
+    const {percentage, startDate, endDate} = apartment.discount || {};
+    const now = new Date();
+    const discount = percentage && now >= new Date(startDate) && now <= new Date(endDate)
+        ? (percentage / 100) * stayPrice
+        : 0;
+
+    const handleCheckIn = (value) => {
+        setCheckIn(value);
+        if (value && checkOut && checkOut <= value) setCheckOut('');
+    };
 
     const handleBooking = async (e) => {
-        e.preventDefault()
-        setIsLoading(true)
-        const payload = JSON.stringify({
-            guests,
-            checkInDate: checkIn,
-            checkOutDate:checkOut,
-            specialRequests: specialRequest
-        });
-        try{
-            const result = await bookingService.createBooking(`bookings/create/${apartment.id}`, payload);
+        e.preventDefault();
+        setIsLoading(true);
+        setIsBooked(false);
 
-            if (result.error) {
-                toast.error(result.message);
+        try {
+            const result = await bookingService.createBooking(`bookings/create/${apartment.id}`, {
+                guests: Number(guests),
+                checkInDate: checkIn,
+                checkOutDate: checkOut,
+                specialRequests,
+            });
+
+            // Only a successful response includes the booking.
+            if (result.booking) {
+                setIsBooked(true);
+                toast.success(result.message);
             } else {
-                const { message, status } = result
-                status === 500 ? toast.warn(message, {}) : toast.success(message, {})
+                [result.message].flat().forEach((message) => toast.error(message || 'Booking failed'));
             }
-        }catch (e) {
-            toast.error(e.message)
-        }finally {
-            setIsLoading(false)
+        } catch (err) {
+            toast.error(err.message);
+        } finally {
+            setIsLoading(false);
         }
-    }
+    };
 
-    useEffect(() => {
-        setCautionFee(apartment.cautionFee)
-        setPrice(apartment.price)
-        setTotalPrice(
-            (Number(apartment.price) + Number(apartment.cautionFee)).toLocaleString("en-NG", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            })
-        );
-    })
-
-    useEffect(() => {
-        if (checkIn && checkOut) {
-            const inDate = new Date(checkIn);
-            const outDate = new Date(checkOut);
-            const diffInMs = outDate - inDate; // Difference in milliseconds
-            const diffInDays = diffInMs / (1000 * 60 * 60 * 24);
-            setNights(diffInDays);
-            setPrice(diffInDays * apartment.price);
-            setTotalPrice((Number(diffInDays * apartment.price) + Number(apartment.cautionFee)).
-                toLocaleString("en-NG", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                })
-            );
-        }
-    }, [checkOut, checkIn, cautionFee, price]);
-
-    if(isLoading) return <Spinner />
-
-    return <aside className="w-full md:w-1/4 border-2 rounded-lg p-4 bg-white sticky top-4 self-start">
-        <p className="text-xl font-bold">
-            NGN {apartment.price.toLocaleString()} <span className="text-xs font-medium text-gray-500">per night</span>
-        </p>
-
-        <form className="mt-3 flex flex-col gap-4" onSubmit={handleBooking}>
-            <div className="border-2 rounded-lg overflow-hidden divide-y-2">
-                <div className="grid grid-cols-1 md:grid-cols-2 divide-y-2 md:divide-y-0 md:divide-x-2">
-                    <div className="p-2">
-                        <label className="block text-gray-400 mb-1">Check‑in <span className="text-red-500">*</span></label>
-                        <input
-                            type="date"
-                            value={checkIn}
-                            min={today}
-                            onChange={(e) => setCheckIn(e.target.value)}
-                            className="w-full"
-                            required
-                        />
-                    </div>
-                    <div className="p-2">
-                        <label className="block text-gray-400 mb-1">Check‑out <span className="text-red-500">*</span></label>
-                        <input
-                            type="date"
-                            value={checkOut}
-                            min={checkIn || today}
-                            onChange={(e) => setCheckOut(e.target.value)}
-                            className="w-full"
-                            required
-                        />
-                    </div>
-                </div>
-                <div className="p-2">
-                    <label className="block text-gray-500 mb-1">Guests <span className="text-red-500">*</span></label>
-                    <input
-                        type="number"
-                        min="1"
-                        max={apartment.maxGuests}
-                        onChange={(e) => setGuests(e.target.value)}
-                        defaultValue={guests}
-                        className="w-full border-2 border-gray-300 rounded-lg p-2"
-                        required
-
-                    />
-                </div>
-                <div className="p-2">
-                    <label className="block text-gray-500 mb-1">Any special request?</label>
-                    <textarea
-                        className="w-full border-2 border-gray-300 rounded-lg p-2 resize-none"
-                        onChange={(e) => setSpecialRequest(e.target.value)}
-                        rows="4"
-                    ></textarea>
-                </div>
-
-            </div>
-
-            <button type="submit" className="w-full bg-blue-500 rounded-md p-3 text-white hover:bg-blue-600">
-                Reserve
-            </button>
-        </form>
-
-        <p className="text-gray-400 my-4 text-sm text-justify">This listing is available for reservations up to 30 days in advance.</p>
-        <div className="flex gap-2 flex-col">
-            <div className="flex justify-between">
-                <p className="text-gray-500 text-lg md:text-xs">{`NGN ${price.toLocaleString()} X ${nights} night(s)`}</p>
-                <p className="text-lg md:text-xs">{`NGN ${price.toLocaleString()}`}</p>
-            </div>
-            <div className="flex justify-between">
-                <p className="text-gray-500 text-lg md:text-xs">Caution Fee</p>
-                <p className="text-lg md:text-xs">{`NGN ${cautionFee.toLocaleString()}`}</p>
-            </div>
-            <div className="flex justify-between border-t-2 pt-2 border-gray-200">
-                <p className="text-gray-500 text-xl md:text-base">Total Price</p>
-                <p className="text-xl md:text-sm font-bold">{`NGN ${totalPrice.toLocaleString()}`}</p>
-            </div>
+    const row = (label, value) => (
+        <div className="flex justify-between gap-3">
+            <dt className="text-gray-500">{label}</dt>
+            <dd className="font-semibold">{value}</dd>
         </div>
-    </aside>
+    );
 
-}
+    return (
+        <aside id="reserve" className="w-full scroll-mt-20 rounded-2xl border border-sand-200 bg-white p-5 shadow-lg shadow-brand-900/5 lg:sticky lg:top-6">
+            <p className="text-sm text-gray-500">
+                <span className="text-2xl font-bold text-brand-700">{formatNaira(apartment.price)}</span> / night
+            </p>
+
+            <form className="mt-4 space-y-3" onSubmit={handleBooking}>
+                <div className="grid grid-cols-2 gap-3">
+                    <label className={labelClass}>
+                        Check in
+                        <input type="date" value={checkIn} min={tomorrow} onChange={(e) => handleCheckIn(e.target.value)} className={inputClass} required />
+                    </label>
+                    <label className={labelClass}>
+                        Check out
+                        <input type="date" value={checkOut} min={checkIn ? dayAfter(checkIn) : dayAfter(tomorrow)} onChange={(e) => setCheckOut(e.target.value)} className={inputClass} required />
+                    </label>
+                </div>
+                <label className={labelClass}>
+                    Guests {apartment.maxGuests && `(max ${apartment.maxGuests})`}
+                    <input type="number" min="1" max={apartment.maxGuests} value={guests} onChange={(e) => setGuests(e.target.value)} className={inputClass} required />
+                </label>
+                <label className={labelClass}>
+                    Special requests
+                    <textarea rows="3" value={specialRequests} onChange={(e) => setSpecialRequests(e.target.value)} className={`${inputClass} resize-none`} />
+                </label>
+                <button type="submit" disabled={isLoading} className="btn-accent w-full disabled:opacity-60">
+                    {isLoading ? 'Reserving…' : 'Reserve'}
+                </button>
+                {isBooked && (
+                    <p role="status" className="text-center text-sm">
+                        Reservation created. <Link to="/bookings" className="font-semibold text-brand-600 underline">Complete it in My bookings</Link>
+                    </p>
+                )}
+            </form>
+
+            <dl className="mt-5 space-y-2 border-t border-sand-200 pt-4 text-sm">
+                {nights > 0 && row(`${formatNaira(apartment.price)} × ${nights} ${nights === 1 ? 'night' : 'nights'}`, formatNaira(stayPrice))}
+                {discount > 0 && row(`Discount (${percentage}%)`, `− ${formatNaira(discount)}`)}
+                {row('Caution fee', formatNaira(cautionFee))}
+                {nights > 0
+                    ? row('Total', formatNaira(stayPrice - discount + cautionFee))
+                    : <p className="text-gray-500">Choose your dates to see the total.</p>}
+            </dl>
+        </aside>
+    );
+};
 
 export default BookingCard;

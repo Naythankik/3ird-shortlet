@@ -16,7 +16,7 @@ const ConversationView = ({ messages, viewConversation, handleMessage, setMessag
     return (
         <div
             style={{ scrollbarWidth: 'none'}}
-            className="bg-white rounded-md p-3 pb-0 flex flex-col-reverse gap-4 h-[96vh] overflow-y-scroll relative">
+            className="bg-white rounded-md p-3 pb-0 flex flex-col-reverse gap-4 h-[calc(100dvh-8rem)] md:h-[calc(100vh-4rem)] overflow-y-scroll relative">
             <form onSubmit={handleMessage} className="flex gap-3 sticky bottom-0 bg-white py-3">
                 <textarea
                     rows="1"

@@ -1,277 +1,166 @@
-import { useParams } from "react-router-dom";
-import React, {useCallback, useEffect, useState} from "react";
+import {Link, useParams} from "react-router-dom";
+import {useCallback, useEffect, useState} from "react";
+import {FiArrowLeft, FiCheck, FiHeart, FiMapPin, FiUser, FiUsers} from "react-icons/fi";
+import {toast, ToastContainer} from 'react-toastify';
 import apartmentService from "../../../services/apartmentService.js";
 import wishlistService from "../../../services/wishlistService.js";
 import Spinner from "../../../components/Spinner.jsx";
-import {toast, ToastContainer} from 'react-toastify';
 import NoDataComponent from "../../../components/helpers/NoDataComponent.jsx";
-import { FaXmark} from "react-icons/fa6";
-import {FaCaretLeft, FaCaretRight} from "react-icons/fa";
-import {BsChat} from "react-icons/bs";
 import FeatureDisplay from "../../../components/FeatureDisplay.jsx";
-import {HeartIcon} from "lucide-react";
-import ReviewList from "../ReviewList.jsx";
 import BookingCard from "../../../components/BookingCard.jsx";
+import Gallery from "../../../components/ui/Gallery.jsx";
+import ReviewList from "../ReviewList.jsx";
+
+const Section = ({title, children}) => (
+    <section className="border-t border-sand-200 py-6">
+        <h2 className="mb-4 text-xl font-semibold text-brand-800">{title}</h2>
+        {children}
+    </section>
+);
 
 const ApartmentDetails = () => {
-    /* ------------------------------- ROUTING ------------------------------- */
-    const { apartmentId } = useParams();
-
-    /* -------------------------------- STATE -------------------------------- */
-    const [loading, setLoading] = useState(false);
-    const [currentImage, setCurrentImage] = useState(0);
-    const [showModal, setShowModal] = useState(false);
+    const {apartmentId} = useParams();
+    const [loading, setLoading] = useState(true);
     const [apartment, setApartment] = useState(null);
     const [wishlistIds, setWishlistIds] = useState([]);
 
-    /* ---------------------------- DATA FETCHERS ---------------------------- */
-    const fetchApartment = useCallback(async () => {
-        if (!apartmentId) return;
-        try {
-            setLoading(true);
-            const { apartment: data } = await apartmentService.getAnApartment(apartmentId);
-            setApartment(data);
-        } catch (err) {
-            console.error(err);
-            toast.error(err?.response?.data?.errors || "Something went wrong");
-        } finally {
-            setLoading(false);
-        }
-    }, [apartmentId]);
-
     const fetchWishlists = useCallback(async () => {
         try {
-            const { wishlists } = await wishlistService.getWishlist();
-            const ids = wishlists?.flatMap((w) =>
-                Array.isArray(w.apartments) ? w.apartments.map((a) => a.id) : []
-            );
+            const {wishlists} = await wishlistService.getWishlist();
+            const ids = Array.isArray(wishlists)
+                ? wishlists.flatMap((w) => Array.isArray(w.apartments) ? w.apartments.map((a) => a.id) : [])
+                : [];
             setWishlistIds(ids);
         } catch (error) {
             console.error(error);
-            toast.error(error?.response?.data?.message || "Something went wrong");
         }
     }, []);
 
-    /* ------------------------------ LIFECYCLE ------------------------------ */
     useEffect(() => {
+        const fetchApartment = async () => {
+            setLoading(true);
+            try {
+                const {apartment: data} = await apartmentService.getAnApartment(apartmentId);
+                setApartment(data || null);
+            } catch (err) {
+                console.error(err);
+                toast.error("Something went wrong");
+            } finally {
+                setLoading(false);
+            }
+        };
         fetchApartment();
         fetchWishlists();
-    }, [fetchApartment, fetchWishlists]);
+    }, [apartmentId, fetchWishlists]);
 
     useEffect(() => {
-        document.title = `3ird Shortlet | ${apartment?.name}`;
-    })
-
-    /* ------------------------- IMAGE NAVIGATION LOGIC ------------------------ */
-    const totalImages = apartment?.images?.length || 0;
-
-    const handleImageDisplay = (imageIndex) => {
-        setShowModal(true);
-        setCurrentImage(imageIndex)
-    }
-
-    const viewNextImage = () => {
-        setCurrentImage((prev) => (prev + 1) % totalImages);
-    };
-
-    const viewPreviousImage = () => {
-        setCurrentImage((prev) => (prev - 1 + totalImages) % totalImages);
-    };
+        document.title = `3ird Shortlet | ${apartment?.name || 'Apartment'}`;
+    }, [apartment]);
 
     const isWishlisted = wishlistIds.includes(apartmentId);
 
     const toggleWishlist = async () => {
         try {
-            const { status } = isWishlisted ? await wishlistService.deleteAnApartment(apartmentId) : await wishlistService.addApartmentToWishlist(apartmentId);
+            const {status} = isWishlisted
+                ? await wishlistService.deleteAnApartment(apartmentId)
+                : await wishlistService.addApartmentToWishlist(apartmentId);
             if (status === 201 || status === 200) {
-                toast.success(
-                    isWishlisted ? "Apartment removed from wishlist" : "Apartment added to wishlist"
-                );
+                toast.success(isWishlisted ? "Apartment removed from wishlist" : "Apartment added to wishlist");
                 fetchWishlists();
+            } else {
+                toast.error("Could not update your wishlist");
             }
         } catch (error) {
-            toast.error(error?.response?.data?.message || "Something went wrong");
+            toast.error(typeof error === 'string' ? error : "Something went wrong");
         }
     };
 
-    /* -------------------------------- RENDER -------------------------------- */
     if (loading) return <Spinner />;
     if (!apartment) return <NoDataComponent title="Apartment not found" description="The apartment you are looking for does not exist." />;
 
+    const address = [apartment.address?.street, apartment.address?.city, apartment.address?.country].filter(Boolean).join(', ');
+    const {host} = apartment;
+
     return (
-        <div className="relative pb-12">
+        <article>
             <ToastContainer />
-            {/* ------------------------------ Image Modal ----------------------------- */}
-            {showModal && (
-                <div className="fixed inset-0 bg-black/95 z-50 flex items-center justify-center">
-                    <FaXmark
-                        className="absolute top-6 right-6 text-3xl text-white cursor-pointer"
-                        onClick={() => setShowModal(false)}
-                    />
+            <Link to="/apartments" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-600 hover:underline">
+                <FiArrowLeft /> All apartments
+            </Link>
 
-                    <button onClick={viewPreviousImage} className="absolute left-10 text-white top-1/2 -translate-y-1/2">
-                        <FaCaretLeft className="text-xl md:text-4xl" />
-                    </button>
-
-                    <img
-                        src={apartment.images[currentImage]}
-                        alt={apartment.name}
-                        className="w-full max-w-lg rounded-lg object-cover"
-                    />
-
-                    <button onClick={viewNextImage} className="absolute right-10 text-white top-1/2 -translate-y-1/2">
-                        <FaCaretRight className="text-xl md:text-4xl" />
-                    </button>
+            <header className="my-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                <div>
+                    <h1 className="text-3xl font-semibold text-brand-800 md:text-4xl">{apartment.name}</h1>
+                    <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
+                        {address && <span className="flex items-center gap-1.5"><FiMapPin /> {address}</span>}
+                        {apartment.maxGuests && <span className="flex items-center gap-1.5"><FiUsers /> Up to {apartment.maxGuests} guests</span>}
+                    </p>
                 </div>
-            )}
-            {/* ---------------------------- Hero Images ---------------------------- */}
+                <div className="flex shrink-0 gap-3 self-start">
+                    <button type="button" onClick={toggleWishlist} aria-pressed={isWishlisted} className="btn-outline">
+                        <FiHeart className={isWishlisted ? 'fill-current' : ''} /> {isWishlisted ? 'Saved' : 'Save'}
+                    </button>
+                    {/* On small screens the booking form sits below the details. */}
+                    <a href="#reserve" className="btn-accent lg:hidden">Reserve</a>
+                </div>
+            </header>
 
-            {apartment ?
-                <>
-                    <section className="mt-5">
-                        {totalImages > 0 && (
-                            <div className="flex flex-col lg:flex-row gap-3 h-full lg:h-[400px]">
-                                {/* Main Image */}
-                                <div className="w-full lg:w-1/2">
-                                    <img
-                                        key="0"
-                                        src={apartment.images[0]}
-                                        alt={apartment.name}
-                                        onClick={() => handleImageDisplay(0)}
-                                        className="h-80 lg:h-full w-full object-cover rounded-lg cursor-pointer"
-                                    />
-                                </div>
+            <Gallery images={apartment.images || []} name={apartment.name} />
 
-                                {/* Thumbnails */}
-                                {totalImages > 1 && (
-                                    <div className="w-full lg:w-1/2 grid grid-cols-2 gap-3">
-                                        {apartment.images
-                                            .slice(1, 5) // indices 1-4 inclusive
-                                            .map((image, idx) => (
-                                                <img
-                                                    key={image}
-                                                    src={image}
-                                                    alt={`${apartment.name} ${idx + 2}`}
-                                                    onClick={() => handleImageDisplay(idx + 1)}
-                                                    className="h-40 lg:h-48 w-full object-cover rounded-lg cursor-pointer"
-                                                />
-                                            ))}
+            <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                <div>
+                    {host?.firstName && (
+                        <div className="flex items-center gap-3 pb-6">
+                            {host.profilePicture
+                                ? <img src={host.profilePicture} alt="" className="h-12 w-12 rounded-full object-cover" />
+                                : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-sand-100"><FiUser /></span>}
+                            <p className="font-bold">Hosted by {host.firstName}</p>
+                        </div>
+                    )}
+
+                    <Section title="About this place">
+                        <p className="whitespace-pre-line leading-relaxed text-gray-700">{apartment.description}</p>
+                    </Section>
+
+                    {apartment.features?.length > 0 && (
+                        <Section title="What this place offers">
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                {apartment.features.map((feature) => <FeatureDisplay key={feature} title={feature} />)}
+                            </div>
+                        </Section>
+                    )}
+
+                    {apartment.properties?.length > 0 && (
+                        <Section title="In the apartment">
+                            <dl className="grid gap-3 sm:grid-cols-2">
+                                {apartment.properties.map((item) => (
+                                    <div key={item.name} className="flex justify-between rounded-xl bg-sand-100 px-4 py-3 text-sm capitalize">
+                                        <dt>{item.name}</dt>
+                                        <dd className="font-bold">{item.quantity}</dd>
                                     </div>
-                                )}
-                            </div>
-                        )}
-                    </section>
+                                ))}
+                            </dl>
+                        </Section>
+                    )}
 
-                    {/* --------------------------- Heading/Like --------------------------- */}
-                    <div className="flex justify-between items-center mt-3">
-                        <div>
-                            <h1 className="text-3xl font-bold text-blue-500 leading-10">
-                                {apartment.name}
-                            </h1>
-                            <p className="text-lg text-gray-700">
-                                Location: <span className="italic text-gray-500">{`${apartment.address.street}, ${apartment.address.city}, ${apartment.address.country}`}</span>
-                            </p>
-                        </div>
+                    {apartment.rules?.length > 0 && (
+                        <Section title="House rules">
+                            <ul className="grid gap-3 text-sm sm:grid-cols-2">
+                                {apartment.rules.map((rule) => (
+                                    <li key={rule} className="flex gap-2"><FiCheck className="mt-0.5 shrink-0 text-accent-600" /> {rule}</li>
+                                ))}
+                            </ul>
+                        </Section>
+                    )}
 
-                        <button onClick={toggleWishlist} title={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}>
-                            <HeartIcon className={isWishlisted ? "fill-blue-500 text-blue-500" : "text-blue-400 hover:fill-blue-400"} size={28} />
-                        </button>
-                    </div>
+                    <Section title="Guest reviews">
+                        <ReviewList reviews={apartment.reviews} />
+                    </Section>
+                </div>
 
-                    {/* ---------------------------- Main Content ---------------------------- */}
-                    <section className="mt-5 flex flex-col md:flex-row gap-5 items-start">
-                        {/* ------------------------- Left – Info Card ------------------------- */}
-                        <div className="w-full md:w-3/4 flex flex-col border-2 rounded-lg p-4 bg-white gap-6">
-                            {/* Host */}
-                            <div className="flex justify-between items-center">
-                                <div className="flex items-center gap-2">
-                                    <img
-                                        src={apartment?.host?.profilePicture}
-                                        alt={apartment.host.firstName}
-                                        className="w-10 h-10 rounded-full object-cover"
-                                    />
-                                    <p className="text-xl font-medium leading-snug">
-                                        {apartment.host.firstName} <span className="text-gray-500 font-medium">(Host)</span>
-                                    </p>
-                                </div>
-                                <button className="flex items-center gap-2 text-blue-600 hover:underline">
-                                    <BsChat /> Chat with host
-                                </button>
-                            </div>
-
-                            {/* Description */}
-                            <section>
-                                <h2 className="text-2xl font-semibold mb-2 text-gray-800">Description</h2>
-                                <p className="text-justify whitespace-pre-line">{apartment.description}</p>
-                            </section>
-
-                            {/* Items */}
-                            <section>
-                                <h2 className="text-2xl font-semibold mb-2 text-gray-800">Apartment Items</h2>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 capitalize">
-                                    {apartment?.properties?.map((prop) => (
-                                        <div key={prop.name} className="flex justify-between">
-                                            <span>{prop.name}</span>
-                                            <span>{prop.quantity}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </section>
-
-                            {/* Features */}
-                            <section>
-                                <h2 className="text-2xl font-semibold mb-4 text-gray-800">Special Features</h2>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                    {apartment?.features?.map((feature) => (
-                                        <FeatureDisplay key={feature} title={feature} />
-                                    ))}
-                                </div>
-                            </section>
-
-                            {/* Rules */}
-                            <section>
-                                <h2 className="text-2xl font-semibold mb-2 text-gray-800">Apartment Rule(s)</h2>
-                                <ul className="grid grid-cols-1 md:grid-cols-2 gap-5 list-disc list-inside">
-                                    {apartment?.rules?.map((rule) => (
-                                        <li key={rule}>{rule}</li>
-                                    ))}
-                                </ul>
-                            </section>
-
-                            {/* Misc. */}
-                            <section>
-                                <p className="text-2xl font-semibold text-gray-800">Caution Fee</p>
-                                <p className="font-medium text-lg">
-                                    Amount: <span className="text-gray-500">NGN {apartment.cautionFee.toLocaleString()} / booking</span>
-                                </p>
-                                <p className="font-medium text-lg">
-                                    Payment method:
-                                    <span className="text-gray-500"> Both Card and Bank Transfer. Refund processed within 24 hrs after checkout.</span>
-                                </p>
-                            </section>
-
-                            {/* Location */}
-                            <section>
-                                <h3 className="text-2xl font-semibold mb-4 text-gray-800">Our Location</h3>
-                                <div className="w-full h-64 bg-gray-200 flex items-center justify-center rounded-lg text-gray-500">
-                                    Google Map coming soon
-                                </div>
-                            </section>
-
-                            {/* Reviews */}
-                            <ReviewList reviews={apartment.reviews} />
-                        </div>
-
-                        {/* ------------------------- Right – Booking Card ------------------------- */}
-                        <BookingCard apartment={apartment}/>
-                    </section>
-
-                </>
-                :
-                <NoDataComponent title="Apartment not found" description="The apartment you are looking for does not exist." />
-            }
-            <ToastContainer pauseOnHover/>
-        </div>
+                <BookingCard apartment={apartment} />
+            </div>
+        </article>
     );
 };
 

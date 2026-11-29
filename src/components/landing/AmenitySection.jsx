@@ -1,28 +1,26 @@
 import Amenities from "../../data/amenities.jsx";
+import Reveal from "../ui/Reveal.jsx";
 
-const AmenitySection = () =>  {
-    return (
-        <section
-            className="flex flex-col items-center justify-between px-6 md:px-20 py-6 md:py-16 gap-4 md:gap-10">
-            <h2 className="w-full md:w-2/5 text-center text-wrap text-lg md:text-2xl font-bold leading-tight text-blue-800 uppercase">
-                The Top Notch Amenities you get when you book today
-            </h2>
-            <div className="flex flex-wrap justify-evenly gap-6 md:px-6 py-4">
-                {Amenities.map((amenity, index) => (
-                    <article
-                        key={index}
-                        className="bg-transparent shadow-lg py-5 flex flex-wrap gap-6 text-center justify-center rounded-lg w-full md:w-96">
-                        <div className="mb-4">{amenity.icon}</div>
-                        <div className="px-5 py-3 md:py-8 flex flex-col gap-2">
-                            <p title={amenity.title} className="text-blue-500 font-bold text-base md:text-xl text-wrap capitalize">{amenity.title}</p>
-                            <p title={amenity.description} className="text-gray-400 text-sm md:text-base">{amenity.description}</p>
-                        </div>
-                    </article>                ))}
-
-            </div>
-
-        </section>
-    )
-    }
+const AmenitySection = () =>  (
+    <section className="container-page py-16 md:py-24">
+        <Reveal className="mx-auto max-w-2xl text-center">
+            <p className="eyebrow">Amenities</p>
+            <h2 className="section-title mt-2">Everything you need for an easy stay</h2>
+        </Reveal>
+        <ul className="mt-10 flex flex-wrap justify-center gap-4">
+            {Amenities.map((amenity, index) => (
+                <li key={amenity.title} className="flex w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(25%-0.75rem)]">
+                    <Reveal className="w-full" delay={(index % 4) * 0.08}>
+                        <article className="h-full rounded-2xl border border-sand-200 bg-white p-6 transition hover:-translate-y-1 hover:shadow-lg">
+                            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50">{amenity.icon}</span>
+                            <h3 className="mt-4 font-bold capitalize text-ink">{amenity.title}</h3>
+                            <p className="mt-1 text-sm text-gray-600">{amenity.description}</p>
+                        </article>
+                    </Reveal>
+                </li>
+            ))}
+        </ul>
+    </section>
+);
 
 export default AmenitySection;

@@ -1,40 +1,31 @@
 import {Link, useLocation, useNavigate} from 'react-router-dom'
-import {
-    FaBell,
-    FaBuilding,
-    FaCalendarCheck,
-    FaEnvelope,
-    FaHeart,
-    FaHome, FaPowerOff
-} from "react-icons/fa";
+import {FiBell, FiCalendar, FiGrid, FiHeart, FiHome, FiLogOut, FiMenu, FiMessageSquare, FiUser, FiX} from "react-icons/fi";
 import authService from "../../services/authService.js";
-import {FaUser} from "react-icons/fa6";
 import {useEffect, useState} from "react";
+import Logo from "../../components/ui/Logo.jsx";
+
+// `match` lists the path prefixes that keep a menu item highlighted.
+const menus = [
+    {name: 'Dashboard', path: '/dashboard', icon: <FiGrid />, match: ['/dashboard']},
+    {name: 'Apartments', path: '/apartments', icon: <FiHome />, match: ['/apartments', '/apartment/']},
+    {name: 'Bookings', path: '/bookings', icon: <FiCalendar />, match: ['/bookings', '/booking/']},
+    {name: 'Wishlists', path: '/wishlists', icon: <FiHeart />, match: ['/wishlists']},
+    {name: 'Messages', path: '/message', icon: <FiMessageSquare />, match: ['/message']},
+    {name: 'Notifications', path: '/notifications', icon: <FiBell />, match: ['/notifications']},
+    {name: 'Profile', path: '/profile', icon: <FiUser />, match: ['/profile']},
+];
 
 const Sidebar = () => {
-    const location = useLocation();
+    const {pathname} = useLocation();
     const navigate = useNavigate();
     const [profile, setProfile] = useState({});
-
-    const menus = [
-        { name: 'Dashboard', path: '/dashboard', icon: <FaHome /> },
-        { name: 'Apartments', path: '/apartments', icon: <FaBuilding /> },
-        { name: 'Bookings', path: '/bookings', icon: <FaCalendarCheck /> },
-        { name: 'Wishlists', path: '/wishlists', icon: <FaHeart /> },
-        { name: 'Messages', path: '/message', icon: <FaEnvelope /> },
-        { name: 'Notifications', path: '/notifications', icon: <FaBell /> },
-        { name: 'Profile', path: '/profile', icon: <FaUser /> },
-        // { name: 'Promotions', path: '/promotions', icon: <FaTags /> },
-        // { name: 'Users', path: '/users', icon: <FaUsers /> },
-        // { name: 'Roles & Permissions', path: '/roles', icon: <FaUserShield /> },
-        // { name: 'Settings', path: '/settings', icon: <FaCog /> },
-    ];
+    const [isOpen, setIsOpen] = useState(false);
 
     useEffect(() => {
         const fetchProfile = async () => {
             try {
                 const user = await authService.getUserProfile();
-                setProfile(user.profile);
+                setProfile(user.profile || {});
             } catch (err) {
                 console.log(err);
             }
@@ -42,43 +33,59 @@ const Sidebar = () => {
         fetchProfile();
     }, []);
 
+    useEffect(() => setIsOpen(false), [pathname]);
+
+    const logout = () => {
+        authService.logout();
+        navigate('/login');
+    };
+
     return (
-        <aside className="min-w-20 md:w-48 h-screen relative">
-            <nav role="navigation" aria-label="sidebar navigation" className="fixed left-0 bg-blue-500 p-2 md:p-4 text-white h-full">
-                <ul className="space-y-4">
-                    {menus.map((menu, index) => (
-                        <li key={index}>
-                            <Link
-                                to={menu.path}
-                                title={menu.name}
-                                className={`flex gap-2 items-center px-4 py-2 w-fit md:w-auto rounded hover:bg-blue-600 ${
-                                    location.pathname.includes(menu.name.toLowerCase().slice(0, -1)) ? 'md:bg-blue-700' : ''
-                                }`}
-                            >
-                                <span
-                                    className={`text-2xl md:text-base ${location.pathname === menu.path ? 'text-blue-700 md:text-white' : ''}`}>{menu?.icon}</span>
-                                <span className="hidden md:inline-block">{menu.name}</span>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-                <div className="absolute bottom-0 w-full left-0 p-3">
-                    <div className="bg-white rounded-xl h-auto flex flex-col md:flex-row items-center justify-between p-3 gap-2">
-                        <img src={profile.profilePicture || 'https://i.pravatar.cc/100?img=1'} alt={profile.firstName} className="w-6 h-6 md:w-10 md:h-10 rounded-full" />
-                        {/*<----------------------Add more options here for users settings-------------------->*/}
-                        <button
-                            onClick={() => {
-                                authService.logout()
-                                navigate('/login')
-                            }}
-                            aria-label="Logout"
-                            className="text-red-400 text-xl block md:flex items-center gap-1">
-                            <FaPowerOff />
-                            <span className="hidden md:inline-block">Logout</span>
-                        </button>
-                    </div>
+        <aside className="sticky top-0 z-40 border-b border-sand-200 bg-white md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
+            <div className="flex h-16 items-center justify-between px-4 md:h-20 md:px-5">
+                <Link to="/dashboard"><Logo /></Link>
+                <button
+                    type="button"
+                    onClick={() => setIsOpen(!isOpen)}
+                    aria-expanded={isOpen}
+                    aria-label={isOpen ? 'Close menu' : 'Open menu'}
+                    className="p-2 text-2xl md:hidden"
+                >
+                    {isOpen ? <FiX /> : <FiMenu />}
+                </button>
+            </div>
+
+            <div className={`${isOpen ? 'flex' : 'hidden'} absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] flex-col overflow-y-auto border-b border-sand-200 bg-white shadow-lg md:static md:flex md:max-h-none md:flex-1 md:border-b-0 md:shadow-none`}>
+                <nav aria-label="Account" className="flex-1 px-3 py-3">
+                    <ul className="space-y-1">
+                        {menus.map((menu) => {
+                            const active = menu.match.some((prefix) => pathname.startsWith(prefix));
+                            return (
+                                <li key={menu.path}>
+                                    <Link
+                                        to={menu.path}
+                                        aria-current={active ? 'page' : undefined}
+                                        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${active ? 'bg-brand-500 text-white' : 'text-gray-600 hover:bg-brand-50 hover:text-brand-700'}`}
+                                    >
+                                        <span className="text-lg">{menu.icon}</span>
+                                        {menu.name}
+                                    </Link>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </nav>
+
+                <div className="m-3 flex items-center gap-3 rounded-2xl bg-sand-100 p-3">
+                    {profile.profilePicture
+                        ? <img src={profile.profilePicture} alt="" className="h-10 w-10 rounded-full object-cover" />
+                        : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-brand-600"><FiUser /></span>}
+                    <p className="min-w-0 flex-1 truncate text-sm font-semibold">{profile.firstName || authService.getUser()}</p>
+                    <button type="button" onClick={logout} aria-label="Log out" title="Log out" className="p-2 text-lg text-red-600">
+                        <FiLogOut />
+                    </button>
                 </div>
-            </nav>
+            </div>
         </aside>
     );
 };

@@ -1,57 +1,46 @@
-import DateInput from "../DateInput.jsx";
+import {Link} from "react-router-dom";
+import {FiBriefcase, FiHome, FiMapPin} from "react-icons/fi";
 import StudioApartment from "../../assets/Studio_apartment.webp";
+import Reveal from "../ui/Reveal.jsx";
 
-const ExperienceSection = () => {
-    return (
-        <section className="flex flex-col md:flex-row items-center justify-between px-6 md:px-20 py-6 md:py-16 gap-4 md:gap-10">
-            <div className="md:w-1/2 w-full flex justify-center">
+const highlights = [
+    {icon: <FiHome />, title: 'Fully furnished', text: 'Wi-Fi, a kitchen and comfortable furniture are ready when you arrive.'},
+    {icon: <FiMapPin />, title: 'Prime locations', text: 'Spaces in well-connected parts of top Nigerian cities.'},
+    {icon: <FiBriefcase />, title: 'Work or leisure', text: 'Suited to business trips, family holidays and weekends away.'},
+];
+
+const ExperienceSection = () => (
+    <section className="bg-sand-100 py-16 md:py-24">
+        <div className="container-page grid items-center gap-10 md:grid-cols-2 md:gap-16">
+            <Reveal>
                 <img
                     src={StudioApartment}
-                    alt="Apartment view"
-                    title="One of our luxury apartments in Lagos"
-                    className="rounded-2xl shadow-md w-full h-auto md:h-[400px] object-cover"
+                    alt="Floor plan view of a studio apartment"
+                    loading="lazy"
+                    className="aspect-[4/3] w-full rounded-3xl object-cover shadow-lg"
                 />
-            </div>
+            </Reveal>
 
-            <div className="md:w-1/2 text-left space-y-6 md:space-y-8">
-                <h1 className="text-xl md:text-5xl font-bold leading-tight text-blue-800 uppercase">
-                    Experience comfort and convenience in our premium shortlet apartments
-                </h1>
-                <p className="text-gray-700 text-base md:text-xl">
-                    Whether you’re traveling for business or leisure, our apartments offer the perfect
-                    combination of comfort, style, and affordability. Located in prime Nigerian cities, each
-                    space is designed for your ultimate convenience.
-                </p>
-
-                <form className="bg-blue-50 py-6 px-5 rounded-xl flex flex-col gap-3">
-                    <div className="grid lg:grid-cols-3 gap-2">
-                        <div className="flex flex-col gap-1">
-                            <label className="text-gray-700 text-sm md:text-lg text-nowrap text-start">Check In</label>
-                            <DateInput />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <label className="text-gray-700 text-sm md:text-lg text-nowrap text-start">Check Out</label>
-                            <DateInput />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <label className="text-gray-700 text-sm md:text-lg text-nowrap text-start">Number of Rooms</label>
-                            <select className="p-3 bg-white rounded-xl text-sm md:text-base focus:outline-none">
-                                <option defaultChecked disabled>Any</option>
-                                <option value="1">1</option>
-                                <option value="2">2</option>
-                                <option value="3">3</option>
-                            </select>
-                        </div>
-                    </div>
-                    <button
-                        className="inline-block py-3 w-full bg-blue-500 hover:bg-white hover:text-blue-500 text-white border border-blue-500 rounded-lg font-semibold transition duration-300"
-                    >
-                        Check Availability
-                    </button>
-                </form>
-            </div>
-        </section>
-    );
-}
+            <Reveal delay={0.1}>
+                <p className="eyebrow">The experience</p>
+                <h2 className="section-title mt-2">Comfort and convenience, designed around you</h2>
+                <ul className="mt-8 space-y-6">
+                    {highlights.map(({icon, title, text}) => (
+                        <li key={title} className="flex gap-4">
+                            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-xl text-accent-600">
+                                {icon}
+                            </span>
+                            <div>
+                                <h3 className="font-bold text-ink">{title}</h3>
+                                <p className="text-sm text-gray-600">{text}</p>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+                <Link to="/login" className="btn-primary mt-8">Book an apartment</Link>
+            </Reveal>
+        </div>
+    </section>
+);
 
 export default ExperienceSection

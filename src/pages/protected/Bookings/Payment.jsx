@@ -1,253 +1,136 @@
-import {FaCcMastercard, FaCcVisa, FaPaypal, FaPlusCircle} from "react-icons/fa";
 import {useEffect, useState} from "react";
-import CardsComponent from "../../../components/CardsComponent.jsx";
-import bookingService from "../../../services/bookingService.js";
-import {Link, useNavigate, useParams} from "react-router-dom";
-import {toast, ToastContainer} from "react-toastify";
+import {Link, useParams, useSearchParams} from "react-router-dom";
+import {FiArrowLeft, FiCheckCircle, FiLock} from "react-icons/fi";
+import Spinner from "../../../components/Spinner.jsx";
+import NoDataComponent from "../../../components/helpers/NoDataComponent.jsx";
+import StatusBadge from "../../../components/ui/StatusBadge.jsx";
+import PriceSummary from "../../../components/ui/PriceSummary.jsx";
 import paymentService from "../../../services/paymentService.js";
+import useBooking from "../../../utils/useBooking.js";
+import {formatNaira} from "../../../utils/currency.js";
+import {canPay, formatDay} from "../../../utils/booking.js";
+
+const MAX_CHECKS = 5;
+const noticeClass = "rounded-2xl p-4 text-sm";
 
 const Payment = () => {
-    const navigate = useNavigate();
-    const [selectedCard, setSelectedCard] = useState(null);
-    const [booking, setBooking] = useState(null);
-    const { bookingId } = useParams();
-    const [loading, setLoading] = useState(false);
-    const queryParams = new URLSearchParams(location.search);
+    const {bookingId} = useParams();
+    const {booking, loading, error, reload} = useBooking(bookingId);
+    // Stripe sends the guest back with ?success or ?cancel.
+    const [params] = useSearchParams();
+    const returned = params.has('success');
+    const cancelled = params.has('cancel');
 
-    const getDate = (value) => {
-        const date = new Date(value)
-        const formattedDate = date.toDateString().split(" ")
-        return formattedDate[2] + ", " + formattedDate[0] + " " + formattedDate[1] + ", " + formattedDate[3]
-    }
-
-    const cardOptions = [
-        {
-            id: 1,
-            icon: FaPaypal,
-            name: 'paypal',
-            number: '**** **** **** 1234',
-            expiry: '06/2025',
-            color: 'blue',
-            cvv: '***'
-        },
-        {
-            id: 2,
-            icon: FaCcMastercard,
-            name: 'mastercard',
-            number: '**** **** **** 1234',
-            expiry: '06/2025',
-            color: 'red',
-            cvv: '***'
-        },
-        {
-            id: 3,
-            icon: FaCcVisa,
-            name: 'visa',
-            number: '**** **** **** 1234',
-            expiry: '06/2025',
-            color: 'blue',
-            cvv: '***'
-        }
-    ]
-
-    const getDateDifference = (firstDay, lastDay) => {
-        const diff = new Date(lastDay) - new Date(firstDay);
-        const aDay = 86400 * 1000
-        return (diff / aDay)
-    }
-
-    const confirmBooking = async (e) => {
-        e.preventDefault()
-        setLoading(true)
-        const payload = {
-            description: 'Booking for ' + booking?.apartment?.name,
-            currency: 'usd',
-            method: 'card'
-        }
-        try{
-            const response = await paymentService.createCheckoutSession(bookingId, payload)
-            if(response.status === 400){
-                toast.error(response.message);
-                return
-            }
-            window.location.href = response.data.url
-        }catch (e){
-            toast.error(e.message);
-            return
-        }finally {
-            setLoading(false)
-        }
-    }
-
-    useEffect( () => {
-        const booking = async () => {
-            try{
-                const { booking, status } = await bookingService.getBooking(bookingId)
-                if(status === 404) return navigate('/bookings')
-                setBooking(booking)
-            }catch (e){
-                toast.error(e.message);
-            }
-        }
-        booking()
-
-    });
-
-    /* React to Stripe checkout callbacks */
-    useEffect(() => {
-        if (queryParams.has("success")) {
-            toast.success("Payment has been verified – check your email for details.");
-        }
-        if (queryParams.has("cancel")) {
-            toast.error("Payment was cancelled. Please try again.");
-            navigate(location.pathname, { replace: true });
-        }
-    }, [queryParams, navigate]);
+    const [submitting, setSubmitting] = useState(false);
+    const [payError, setPayError] = useState('');
+    const [checks, setChecks] = useState(0);
 
     useEffect(() => {
-        booking?.paymentStatus === 'processed' && toast.info('Payment is processing. Please wait for confirmation.')
-    }, [booking])
+        document.title = '3ird Shortlet | Payment';
+    }, []);
+
+    const paid = booking?.paymentStatus === 'paid';
+    const confirming = returned && booking && !paid && checks < MAX_CHECKS;
+
+    // Stripe notifies the server separately, so the booking may take a few seconds to show as paid.
+    useEffect(() => {
+        if (!confirming) return;
+        const timer = setTimeout(async () => {
+            await reload();
+            setChecks((count) => count + 1);
+        }, 3000);
+        return () => clearTimeout(timer);
+    }, [confirming, checks, reload]);
+
+    const pay = async () => {
+        setSubmitting(true);
+        setPayError('');
+        try {
+            const response = await paymentService.createCheckoutSession(bookingId, {
+                description: `Booking for ${booking.apartment.name}`,
+                currency: 'ngn',
+                method: 'card',
+            });
+            if (!response.data?.url) {
+                throw new Error([response.message].flat().filter(Boolean).join('. ') || 'Could not start checkout');
+            }
+            // The button stays disabled while the browser leaves for Stripe.
+            window.location.href = response.data.url;
+        } catch (err) {
+            setPayError(err.message || 'Could not start checkout');
+            setSubmitting(false);
+        }
+    };
+
+    if (loading) return <Spinner />;
+    if (!booking) return <NoDataComponent title="Booking not found" description={error} />;
+
+    const apartment = booking.apartment;
 
     return (
-        <div>
-            <ToastContainer />
-            <form onSubmit={confirmBooking} className="flex flex-col-reverse md:flex-row mt-4 gap-5 items-center">
-                <div className="flex w-full md:w-3/5 flex-col gap-3">
-                    <div className="hidden md:grid">
-                        <h2 className="font-black text-gray-800 mb-3 text-xl">Payment Method</h2>
-                        <div className="flex flex-col gap-3 px-3 py-4 rounded-lg border-2 bg-white">
-                            <h3 className="font-bold text-lg text-gray-800">Saved card</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                {cardOptions.map( (card) =>
-                                    <CardsComponent
-                                        key={card.id}
-                                        card={card}
-                                        selectedCard={selectedCard}
-                                        onCheck={setSelectedCard} />
-                                )}
+        <div className="mx-auto max-w-5xl">
+            <Link to={`/bookings/${booking.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-600 hover:underline">
+                <FiArrowLeft /> Booking details
+            </Link>
+            <h1 className="my-4 text-3xl font-semibold text-brand-800">{paid ? 'Payment complete' : 'Confirm and pay'}</h1>
 
-                                <button className="md:border md:p-2 rounded-lg flex gap-3 items-center font-semibold cursor-pointer text-blue-500">
-                                    <FaPlusCircle />
-                                    Add New Payment
-                                </button>
+            <div role="status" className="mb-5 empty:hidden">
+                {paid && <p className={`${noticeClass} flex items-center gap-2 bg-brand-50 text-brand-700`}><FiCheckCircle /> We have received your payment for this booking.</p>}
+                {confirming && <p className={`${noticeClass} bg-accent-50 text-accent-700`}>Confirming your payment with the server…</p>}
+                {returned && !paid && !confirming && (
+                    <p className={`${noticeClass} bg-accent-50 text-accent-700`}>
+                        Your payment is not confirmed yet. Please do not pay again if you were charged.{' '}
+                        <button type="button" onClick={() => setChecks(0)} className="font-bold underline">Check again</button>
+                    </p>
+                )}
+                {cancelled && !paid && <p className={`${noticeClass} bg-sand-100`}>Checkout was cancelled. You can try again when you are ready.</p>}
+            </div>
+
+            <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+                <section className="overflow-hidden rounded-2xl border border-sand-200 bg-white">
+                    <img src={apartment.images?.[0]} alt={apartment.name} className="h-56 w-full bg-sand-100 object-cover" />
+                    <div className="p-5">
+                        <h2 className="text-xl font-semibold text-brand-800">{apartment.name}</h2>
+                        <p className="text-sm text-gray-500">{[apartment.address?.city, apartment.address?.country].filter(Boolean).join(', ')}</p>
+                        <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-sand-200 pt-4 text-sm sm:grid-cols-3">
+                            <div><dt className="text-gray-500">Check in</dt><dd className="font-bold">{formatDay(booking.checkInDate)}</dd></div>
+                            <div><dt className="text-gray-500">Check out</dt><dd className="font-bold">{formatDay(booking.checkOutDate)}</dd></div>
+                            <div><dt className="text-gray-500">Guests</dt><dd className="font-bold">{booking.guests}</dd></div>
+                        </dl>
+                        {apartment.rules?.length > 0 && (
+                            <div className="mt-4 border-t border-sand-200 pt-4">
+                                <h3 className="font-bold">House rules</h3>
+                                <ul className="mt-2 list-inside list-disc text-sm text-gray-600">
+                                    {apartment.rules.map((rule) => <li key={rule}>{rule}</li>)}
+                                </ul>
                             </div>
-                        </div>
+                        )}
                     </div>
-                    <div className="flex flex-col gap-3 p-5 rounded-lg border bg-white">
-                        <div className="grid grid-cols-1 border-b border-gray-200 pb-6 mb-4">
-                                <h3 className="text-gray-900 font-bold">Cancellation policy</h3>
-                                <h4 className="text-gray-900 font-bold">Free cancellation before Nov 30.</h4>
-                                <p>
-                                    <span className="text-gray-500 text-sm font-medium">After that, the reservation is non-refundable. </span>
-                                    <Link to="#" className="underline font-bold">Learn more</Link>
-                                </p>
-                            </div>
-                        <div className="grid grid-cols-1 gap-3">
-                            <h3 className="text-gray-900 font-bold">Ground rules</h3>
-                            <p className="w-full md:w-3/4 text-sm text-gray-500 font-medium">
-                                We ask every guest to remember a few simple things about what makes a great guest
-                            </p>
-                            <ul className="list-disc list-inside text-sm text-gray-500 font-medium ml-3">
-                                {booking?.apartment.rules.map((rule, i) =>
-                                    <li key={i}>{rule}</li>
-                                )}
-                            </ul>
-                        </div>
-                    </div>
+                </section>
 
-                </div>
-                <div className="flex w-full md:w-2/5 flex-col gap-2 p-5 rounded-lg border h-fit">
-                    <div className="relative rounded-md h-[200px]">
-                        <div className="h-full">
-                            <div className="rounded-xl absolute inset-0 bg-gradient-to-t from-black/20 via-black/10 to-transparent"></div>
-                            <img src={booking?.apartment?.images[0]} alt={booking?.apartment?.name} className="rounded-md w-full h-full object-cover" />
-                        </div>
-                        <div className="absolute bottom-3 left-3 grid gap-0 text-white">
-                            <p className="font-semibold text-base">{`Place to stay | ${booking?.apartment?.name}`}</p>
-                            <span className="text-xs">{`${booking?.apartment?.address?.city}, ${booking?.apartment?.address?.country}`}</span>
-                            <ul className="flex list-inside">
-                                {[...Array(3)].map((_, index) => (
-                                    <div className="flex" key={index}>
-                                        <li className="text-xs flex items-end font-medium capitalize">
-                                            <p>{booking?.apartment?.features[index]}</p>
-                                        </li>
-                                        {index !== 2 && <span className="mx-2">.</span>}
-                                    </div>
-                                    ))}
-                            </ul>
-                        </div>
+                <aside className="space-y-4 rounded-2xl border border-sand-200 bg-white p-5 shadow-lg shadow-brand-900/5 lg:sticky lg:top-6">
+                    <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-xl font-semibold text-brand-800">Summary</h2>
+                        <StatusBadge type="payment" value={booking.paymentStatus} />
                     </div>
-                    <div className="flex md:hidden flex-col gap-3 px-3 py-4 rounded-lg border-2 bg-white">
-                        <h3 className="font-bold text-lg text-gray-800">Saved card</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            {cardOptions.map( (card) =>
-                                <CardsComponent
-                                    key={card.id}
-                                    card={card}
-                                    selectedCard={selectedCard}
-                                    onCheck={setSelectedCard} />
-                            )}
+                    <PriceSummary booking={booking} />
 
-                            <button className="md:border md:p-2 rounded-lg flex gap-3 items-center font-semibold cursor-pointer text-blue-500">
-                                <FaPlusCircle />
-                                Add New Payment
+                    {canPay(booking) && !confirming && !(returned && !paid) && (
+                        <>
+                            <button type="button" onClick={pay} disabled={submitting} className="btn-accent w-full disabled:opacity-60">
+                                {submitting ? 'Opening checkout…' : `Pay ${formatNaira(booking.totalPrice)}`}
                             </button>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1">
-                        <h4 className="text-gray-600 font-bold text-sm mb-2">Your Booking Summary</h4>
-                        <div className="grid grid-cols-1 gap-1 text-sm">
-                            <div className="flex justify-between items-center">
-                                <p className="text-gray-600">Check-in</p>
-                                <p className="text-gray-600 font-semibold">{getDate(booking?.checkInDate)}</p>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <p className="text-gray-600">Check-Out</p>
-                                <p className="text-gray-600 font-semibold">{getDate(booking?.checkOutDate)}</p>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <p className="text-gray-600">Guests</p>
-                                <p className="text-gray-600 font-semibold">{booking?.guests}</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1">
-                        <h4 className="text-gray-600 font-bold text-sm mb-2">Pricing Breakdown</h4>
-                        <div className="grid grid-cols-1 gap-1 text-sm">
-                            <div className="flex justify-between items-center">
-                                <p className="text-gray-600">
-                                    {`$ ${booking?.apartment?.price.toLocaleString()} X ${getDateDifference(booking?.checkInDate, booking?.checkOutDate)} night`}
-                                </p>
-                                <p className="text-gray-600 font-semibold">{`$ ${(booking?.apartment?.price * getDateDifference(booking?.checkInDate, booking?.checkOutDate)).toLocaleString()}`}</p>
-                            </div>
-                            <div className="flex justify-between items-center">
-                                <p className="text-gray-600">Caution Fee</p>
-                                <p className="text-gray-600 font-semibold">{`$ ${booking?.apartment?.cautionFee.toLocaleString()}`}</p>
-                            </div>
-                            <p className="text-xs text-gray-400 mt-5">NB: In some cases, discount available for the selected date has been added to the purchase price.</p>
-                            <div className="flex justify-between items-center pt-2 border-t-2 border-gray-200">
-                                <p className="text-gray-600">Total</p>
-                                <p className="text-gray-600 font-bold text-lg">{`$ 
-                                ${booking?.totalPrice.toLocaleString()}`}
-                                </p>
-                            </div>
-
-                        </div>
-                    </div>
-                    <button
-                        type="submit"
-                        disabled={loading || booking?.bookingStatus === 'confirmed'}
-                        className={`bg-blue-500 text-white rounded-md p-3 flex justify-center items-center gap-5`}
-                    >{`Confirm & pay $
-                    ${booking?.totalPrice.toLocaleString()}`}
-                        { loading && <div className="w-4 h-4 rounded-full border-r-2 border-l-2 animate-spin"></div>}
-                    </button>
-                </div>
-            </form>
-
+                            <p className="flex items-start gap-2 text-xs text-gray-500">
+                                <FiLock className="mt-0.5 shrink-0" /> You will enter your card details on Stripe's checkout page.
+                            </p>
+                        </>
+                    )}
+                    {payError && <p role="alert" className="text-sm text-red-700">{payError}</p>}
+                    {(paid || !canPay(booking)) && <Link to="/bookings" className="btn-primary w-full">Go to my bookings</Link>}
+                </aside>
+            </div>
         </div>
-    )
-}
+    );
+};
 
 export default Payment;
