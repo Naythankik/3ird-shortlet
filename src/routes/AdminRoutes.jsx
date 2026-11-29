@@ -1,3 +1,4 @@
+import {Navigate} from "react-router-dom";
 import AdminLayout from "../pages/protected/AdminLayout.jsx";
 import AdminDashboard from "../pages/protected/admin/AdminDashboard.jsx";
 import AdminLoginPage from "../pages/auth/Admin/AdminLoginPage.jsx";
@@ -7,26 +8,22 @@ import AdminAuthGuard from "../components/guards/AdminAuthGuard.jsx";
 
 const AdminRoutes = [
     {
-        path: 'login',
-        element:<AdminAuthGuard element={ <AdminLoginPage />} isAuthRequired={false} />
+        index: true,
+        element: <Navigate to="/admin/dashboard" replace />
     },
     {
-        element: <AdminLayout />,
+        path: 'login',
+        element: <AdminAuthGuard element={<AdminLoginPage />} isAuthRequired={false} />
+    },
+    {
+        // Guarding the layout covers every page inside it.
+        element: <AdminAuthGuard element={<AdminLayout />} isAuthRequired={true} />,
         children: [
-            {
-                path: 'dashboard',
-                element: <AdminAuthGuard element={<AdminDashboard />} isAuthRequired={true} />
-            },
-            {
-                path: 'users',
-                element: <UserManagement />
-            },
-            {
-                path: 'apartments',
-                element: <ApartmentManagement />
-            }
+            {path: 'dashboard', element: <AdminDashboard />},
+            {path: 'users', element: <UserManagement />},
+            {path: 'apartments', element: <ApartmentManagement />}
         ]
     }
-    ]
+]
 
 export default AdminRoutes;
